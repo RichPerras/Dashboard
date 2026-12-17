@@ -287,6 +287,8 @@ body.pipboy .btn-pagination:disabled {
 .offseason-label { font-size: 0.8rem; opacity: 0.85; }
 .transaction-item { font-size: 0.88rem; margin-bottom: 6px; line-height: 1.35; }
 .transaction-date { color: var(--title-color); font-weight: bold; margin-right: 6px; white-space: nowrap; }
+.movie-date { color: var(--title-color); font-weight: bold; margin-right: 6px; white-space: nowrap; font-size: 0.85em; }
+.movie-past { opacity: 0.55; }
 @media (max-width: 600px) {
     .offseason-countdown { gap: 6px; margin: 6px 0; flex-wrap: nowrap; }
     .offseason-box { min-width: 0; padding: 6px 4px; }
@@ -1575,47 +1577,140 @@ async function chargerTendancesStreaming(pProviderId) {
 }
 
 
+
+// Complète le mois avec les sorties déjà passées, via TMDB :
+// candidats du mois, puis vérification d'une vraie sortie en salle CA/US.
+async function completerSortiesPassees(pAnnee, pMoisFormate, pParUrl) {
+    const vAujourdhui = new Date().toLocaleDateString('sv-SE');
+    const vDebutMois = `${pAnnee}-${pMoisFormate}-01`;
+    if (vDebutMois > vAujourdhui) return;
+    const vDernierJour = new Date(pAnnee, Number(pMoisFormate), 0).getDate();
+    const vFinMois = `${pAnnee}-${pMoisFormate}-${String(vDernierJour).padStart(2, '0')}`;
+    const vFin = vAujourdhui < vFinMois ? vAujourdhui : vFinMois;
+    const vCle = '140ea31987a6d13873f398d3bdf8c383';
+    const vLangueApi = vLangue === 'en' ? 'en-CA' : 'fr-CA';
+    const vCandidats = new Map();
+    const vChercher = async (pParams, pPages, pFiltre) => {
+        for (let vPage = 1; vPage <= pPages; vPage++) {
+            const vData = await (await fetch(`https://api.themoviedb.org/3/discover/movie?api_key=${vCle}&language=${vLangueApi}&${pParams}&page=${vPage}`)).json();
+            (vData.results || []).forEach(pFilm => { if (pFiltre(pFilm)) vCandidats.set(pFilm.id, pFilm); });
+            if (vPage >= (vData.total_pages || 1)) break;
+        }
+    };
+    await vChercher(`region=CA&with_release_type=2|3&release_date.gte=${vDebutMois}&release_date.lte=${vFin}&sort_by=popularity.desc`, 3,
+        pFilm => ['en', 'fr'].includes(pFilm.original_language));
+    await vChercher(`primary_release_date.gte=${vDebutMois}&primary_release_date.lte=${vFin}&sort_by=popularity.desc`, 2,
+        pFilm => ['en', 'fr'].includes(pFilm.original_language) && pFilm.popularity >= 8);
+
+    const vNormaliser = pTitre => pTitre.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]/g, '');
+    const vTitresConnus = new Set(Array.from(pParUrl.values()).map(pFilm => vNormaliser(pFilm.title)));
+
+    await Promise.all(Array.from(vCandidats.values()).map(async pFilm => {
+        try {
+            const vData = await (await fetch(`https://api.themoviedb.org/3/movie/${pFilm.id}/release_dates?api_key=${vCle}`)).json();
+            const vDates = { CA: [], US: [] };
+            (vData.results || []).forEach(pPays => {
+                if (!vDates[pPays.iso_3166_1]) return;
+                pPays.release_dates.forEach(pSortie => {
+                    if ([2, 3].includes(pSortie.type)) vDates[pPays.iso_3166_1].push(pSortie.release_date.slice(0, 10));
+                });
+            });
+            let vDate = vDates.CA.sort()[0];
+            if (!vDate) {
+                // Pas de date canadienne chez TMDB : on garde seulement si Cinoche
+                // a une fiche du film, signe d'une sortie au Québec.
+                const vSlug = pTitre => pTitre.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+                    .replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+                const vSlugs = [...new Set([vSlug(pFilm.title), vSlug(pFilm.original_title || '')].filter(Boolean))];
+                let vAuQuebec = false;
+                for (const vS of vSlugs) {
+                    try {
+                        const vRep = await fetch(`https://www.cinoche.com/films/${vS}`, { method: 'HEAD' });
+                        if (vRep.ok) { vAuQuebec = true; break; }
+                    } catch (e) { /* fiche introuvable ou réseau */ }
+                }
+                if (!vAuQuebec) return;
+                vDate = vDates.US.sort()[0];
+            }
+            if (!vDate || vDate < vDebutMois || vDate > vFin) return;
+            if (vTitresConnus.has(vNormaliser(pFilm.title))) return;
+            const vUrl = `https://www.themoviedb.org/movie/${pFilm.id}`;
+            pParUrl.set(vUrl, { title: pFilm.title, url: vUrl, releaseDate: vDate });
+        } catch (e) { /* candidat ignoré */ }
+    }));
+}
+
 async function chargerSortiesCinema(pAnnee, pMois) {
     const vContainer = document.getElementById('divMonthlyGames');
     vContainer.innerText = t('loading');
-    
+    const vMoisFormate = String(pMois).padStart(2, '0');
+    const vCleCache = `dashboard_cinema_${pAnnee}-${vMoisFormate}`;
+
+    // Cache local du mois : Cinoche retire les films dès leur sortie passée,
+    // on conserve donc tout ce qui a été vu pour afficher le mois au complet.
+    let vCache = [];
+    try { vCache = JSON.parse(localStorage.getItem(vCleCache)) || []; } catch (e) { vCache = []; }
+    const vParUrl = new Map(vCache.filter(pFilm => pFilm.url.includes('cinoche.com')).map(pFilm => [pFilm.url, pFilm]));
+
     try {
-        const vUrl = `https://www.cinoche.com/films/a-venir/${pAnnee}-${pMois}`;
+        const vUrl = `https://www.cinoche.com/films/a-venir/${pAnnee}-${vMoisFormate}`;
         const vResponse = await fetch(vUrl);
         if (!vResponse.ok) throw new Error('Network response was not ok');
-        
-        const vText = await vResponse.text();
-        const vParser = new DOMParser();
-        const vDoc = vParser.parseFromString(vText, 'text/html');
-        
-        const vCards = Array.from(vDoc.querySelectorAll('a[href^="/films/"]'));
-        const vMoviesMap = new Map();
-        
-        vCards.forEach(vLink => {
+        const vDoc = new DOMParser().parseFromString(await vResponse.text(), 'text/html');
+        const vMoisFr = { janvier:1, février:2, fevrier:2, mars:3, avril:4, mai:5, juin:6, juillet:7, août:8, aout:8, septembre:9, octobre:10, novembre:11, décembre:12, decembre:12 };
+        const vRegexDate = /(\d{1,2})(?:er)?\s+(janvier|février|fevrier|mars|avril|mai|juin|juillet|août|aout|septembre|octobre|novembre|décembre|decembre)\s+(\d{4})/i;
+
+        vDoc.querySelectorAll('a[href^="/films/"]').forEach(vLink => {
             const vHref = vLink.getAttribute('href');
-            if (vHref && vHref.length > 8 && !vHref.includes('/numerique') && !vHref.includes('/a-venir') && !vHref.includes('/criteres')) {
-                let vTitle = vLink.innerText.trim().replace(/\s+/g, ' ');
-                if (vTitle.length > 2 && !vMoviesMap.has(vHref)) {
-                    if (!vTitle.startsWith('Films') && !vTitle.startsWith('Trier') && !vTitle.startsWith('Sortie')) {
-                        vMoviesMap.set(vHref, { title: vTitle, url: `https://www.cinoche.com${vHref}` });
-                    }
-                }
+            if (!vHref || vHref.length <= 8 || vHref.includes('/numerique') || vHref.includes('/a-venir') || vHref.includes('/criteres')) return;
+            // DOMParser ne rend pas la page : innerText est vide, on lit les textes des éléments feuilles
+            const vFeuilles = Array.from(vLink.querySelectorAll('*'))
+                .filter(pEl => pEl.children.length === 0)
+                .map(pEl => (pEl.textContent || '').trim())
+                .filter(Boolean);
+            const vLignes = vFeuilles.length > 0 ? vFeuilles
+                : (vLink.textContent || '').split('\n').map(pL => pL.trim()).filter(Boolean);
+            let vIdxDate = vLignes.findIndex(pL => vRegexDate.test(pL));
+            let vTitre = vIdxDate !== -1 ? vLignes.slice(vIdxDate + 1).find(pL => !vRegexDate.test(pL) && !/^sortie/i.test(pL)) : null;
+            let vTexteDate = vIdxDate !== -1 ? vLignes[vIdxDate] : '';
+            if (!vTitre) {
+                // Repli : tout le texte collé, on extrait date puis titre (répété deux fois dans la carte)
+                const vTout = (vLink.textContent || '').replace(/\s+/g, ' ').trim();
+                const vM = vTout.match(vRegexDate);
+                if (!vM) return;
+                vTexteDate = vM[0];
+                const vReste = vTout.slice(vTout.indexOf(vM[0]) + vM[0].length).trim();
+                const vMoitie = vReste.slice(0, Math.ceil(vReste.length / 2));
+                const vIdxRep = vReste.indexOf(vMoitie.slice(0, 12), 1);
+                vTitre = (vIdxRep > 0 ? vReste.slice(0, vIdxRep) : vReste).trim();
+                if (!vTitre) return;
             }
+            const vMatch = vTexteDate.match(vRegexDate);
+            if (!vMatch) return;
+            const vDate = `${vMatch[3]}-${String(vMoisFr[vMatch[2].toLowerCase()]).padStart(2, '0')}-${String(vMatch[1]).padStart(2, '0')}`;
+            if (!vDate.startsWith(`${pAnnee}-${vMoisFormate}`)) return;
+            const vFilmUrl = `https://www.cinoche.com${vHref}`;
+            vParUrl.set(vFilmUrl, { title: vTitre, url: vFilmUrl, releaseDate: vDate });
         });
-        
-        vAllMovies = Array.from(vMoviesMap.values());
-        vCurrentPage = 1;
-        
-        if (vAllMovies.length === 0) {
-            vContainer.innerText = t('noReleases');
-            return;
-        }
-        
-        afficherPageCourante();
-        
+        localStorage.setItem(vCleCache, JSON.stringify(Array.from(vParUrl.values())));
     } catch (e) {
-        vContainer.innerText = `${t('releasesError')}: ${e.message}`;
+        // Mois passé ou Cinoche indisponible : on continue avec le cache et TMDB
+        console.error('Cinoche indisponible pour ce mois, on complète autrement', e);
     }
+
+    try {
+        await completerSortiesPassees(pAnnee, vMoisFormate, vParUrl);
+        localStorage.setItem(vCleCache, JSON.stringify(Array.from(vParUrl.values())));
+    } catch (e) { console.error('Complétion TMDB impossible', e); }
+
+    vAllMovies = Array.from(vParUrl.values())
+        .sort((pA, pB) => String(pA.releaseDate).localeCompare(String(pB.releaseDate)) || pA.title.localeCompare(pB.title));
+    // Positionner sur la page de la journée : première sortie d'aujourd'hui ou à venir
+    const vAujourdhui = new Date().toLocaleDateString('sv-SE');
+    const vIdxJour = vAllMovies.findIndex(pFilm => String(pFilm.releaseDate) >= vAujourdhui);
+    vCurrentPage = (vIdxJour <= 0) ? 1 : Math.floor(vIdxJour / vItemsPerPage) + 1;
+    if (vAllMovies.length === 0) { vContainer.innerText = t('noReleases'); return; }
+    afficherPageCourante();
 }
 
 function afficherPageCourante() {
@@ -1647,7 +1742,14 @@ function afficherPageCourante() {
             vLienHtml = `<a href="${vMovie.url}" target="_blank" style="color: var(--title-color); text-decoration: underline;">${vMovie.title}</a>`;
         }
 
-        vHtml += `<li style="margin-bottom: 8px;">${vLienHtml}</li>`;
+        let vDateHtml = '';
+        let vClassePassee = '';
+        if (vMovie.releaseDate) {
+            const vDateSortie = new Date(vMovie.releaseDate + 'T12:00:00');
+            vDateHtml = `<span class="movie-date">${vDateSortie.toLocaleDateString(vLocale(), { day: 'numeric', month: 'short' })}</span>`;
+            if (vDateSortie < new Date(new Date().toDateString())) vClassePassee = ' class="movie-past"';
+        }
+        vHtml += `<li${vClassePassee} style="margin-bottom: 8px;">${vDateHtml}${vLienHtml}</li>`;
     });
     
     vHtml += '</ul>';
