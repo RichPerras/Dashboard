@@ -1687,7 +1687,12 @@ async function chargerSortiesCinema(pAnnee, pMois) {
 
     vAllMovies = Array.from(vParUrl.values())
         .sort((pA, pB) => String(pA.releaseDate).localeCompare(String(pB.releaseDate)) || pA.title.localeCompare(pB.title));
-    vCurrentPage = 1;
+    // Positionner sur la page de la journée : première sortie d'aujourd'hui ou à venir
+    const vAujourdhui = new Date().toLocaleDateString('sv-SE');
+    const vIdxJour = vAllMovies.findIndex(pFilm => String(pFilm.releaseDate) >= vAujourdhui);
+    vCurrentPage = vIdxJour === -1
+        ? Math.max(1, Math.ceil(vAllMovies.length / vItemsPerPage))
+        : Math.floor(vIdxJour / vItemsPerPage) + 1;
     if (vAllMovies.length === 0) { vContainer.innerText = t('noReleases'); return; }
     afficherPageCourante();
 }
