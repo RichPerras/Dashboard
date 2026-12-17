@@ -276,6 +276,23 @@ body.pipboy .btn-pagination:disabled {
     font-family: var(--font-family); font-weight: bold; font-size: 0.95rem;
 }
 .card.section-hidden { display: none !important; }
+
+/* === BASEBALL HORS-SAISON === */
+.offseason-countdown { display: flex; gap: 10px; margin: 8px 0; flex-wrap: wrap; }
+.offseason-box {
+    flex: 1; min-width: 130px; text-align: center; padding: 10px 6px;
+    background-color: var(--stat-bg); border: 1px solid var(--border-color); border-radius: 8px;
+}
+.offseason-days { font-size: 1.35rem; font-weight: bold; color: var(--title-color); line-height: 1.1; }
+.offseason-label { font-size: 0.8rem; opacity: 0.85; }
+.transaction-item { font-size: 0.88rem; margin-bottom: 6px; line-height: 1.35; }
+.transaction-date { color: var(--title-color); font-weight: bold; margin-right: 6px; white-space: nowrap; }
+@media (max-width: 600px) {
+    .offseason-countdown { gap: 6px; margin: 6px 0; flex-wrap: nowrap; }
+    .offseason-box { min-width: 0; padding: 6px 4px; }
+    .offseason-days { font-size: 1.05rem; }
+    .offseason-label { font-size: 0.68rem; line-height: 1.25; }
+}
 </style>
 </head>
 <body>
@@ -468,7 +485,11 @@ body.pipboy .btn-pagination:disabled {
                 today: "Aujourd'hui", tomorrow: "Demain", feelsLike: "Ressenti",
                 settingsTitle: "Choisir les sections à afficher", sectionsTitle: "⚙️ Sections à afficher",
                 sectionTime: "🕒 Heure locale", sectionWeather: "🌤️ Météo", sectionMlb: "⚾ Baseball (MLB/AAA/AA)",
-                sectionMedia: "🎬 Médias (jeux, cinéma, diffusion)", close: "Fermer"
+                sectionMedia: "🎬 Médias (jeux, cinéma, diffusion)", close: "Fermer",
+                offseason: "❄️ Hors-saison", days: "jours", day: "jour",
+                untilSpringTraining: "avant le camp d'entraînement", untilOpeningDay: "avant le match d'ouverture",
+                firstSpringGame: "Premier match préparatoire :", openingGame: "Match d'ouverture :",
+                recentTransactions: "Dernières transactions"
             },
             en: {
                 pageTitle: "Dashboard", localTime: "🕒 Local time", weather: "🌤️ Weather:", mlb: "⚾ MLB:", gameReleases: "🎮 Video game releases",
@@ -490,7 +511,11 @@ body.pipboy .btn-pagination:disabled {
                 today: "Today", tomorrow: "Tomorrow", feelsLike: "Feels like",
                 settingsTitle: "Choose sections to show", sectionsTitle: "⚙️ Sections to show",
                 sectionTime: "🕒 Local time", sectionWeather: "🌤️ Weather", sectionMlb: "⚾ Baseball (MLB/AAA/AA)",
-                sectionMedia: "🎬 Media (games, movies, streaming)", close: "Close"
+                sectionMedia: "🎬 Media (games, movies, streaming)", close: "Close",
+                offseason: "❄️ Offseason", days: "days", day: "day",
+                untilSpringTraining: "until spring training", untilOpeningDay: "until Opening Day",
+                firstSpringGame: "First spring training game:", openingGame: "Opening Day game:",
+                recentTransactions: "Recent transactions"
             }
         };
         let vLangue = localStorage.getItem('language') || 'fr';
@@ -1187,6 +1212,60 @@ async function changerLevel(pLevel) {
     fetchBlueJays(vMlbParentId);
 }
 
+
+// --- Mode hors-saison : compte rebours + transactions ---
+function echapperHtml(pTexte) {
+    return String(pTexte ?? '').replace(/[&<>"']/g, pC => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[pC]));
+}
+async function afficherHorsSaison(pSportId, pTargetTeamId) {
+    const vAujourdhui = new Date(); vAujourdhui.setHours(0,0,0,0);
+    const vFin = new Date(vAujourdhui); vFin.setDate(vFin.getDate() + 240);
+    const vFmt = pD => pD.toLocaleDateString('sv-SE');
+    let vHtml = `<div style="font-weight:bold; margin-bottom:4px;">${t('offseason')}</div>`;
+    try {
+        const vUrlCal = `https://statsapi.mlb.com/api/v1/schedule?sportId=${pSportId}&teamId=${pTargetTeamId}&startDate=${vFmt(vAujourdhui)}&endDate=${vFmt(vFin)}&gameTypes=S,R`;
+        const vCal = await (await fetch(vUrlCal)).json();
+        const vMatchs = (vCal.dates || []).flatMap(pD => pD.games)
+            .filter(pG => pG.status.abstractGameState === 'Preview')
+            .sort((pA, pB) => new Date(pA.gameDate) - new Date(pB.gameDate));
+        const vPreparatoire = vMatchs.find(pG => pG.gameType === 'S');
+        const vOuverture = vMatchs.find(pG => pG.gameType === 'R');
+        const vJoursAvant = pG => Math.max(0, Math.ceil((new Date(pG.officialDate + 'T12:00:00') - vAujourdhui) / 86400000));
+        const vBoite = (pG, pLibelle) => pG ? `<div class="offseason-box"><div class="offseason-days">${vJoursAvant(pG)}</div><div class="offseason-label">${vJoursAvant(pG) > 1 ? t('days') : t('day')} ${pLibelle}</div></div>` : '';
+        const vBoites = vBoite(vPreparatoire, t('untilSpringTraining')) + vBoite(vOuverture, t('untilOpeningDay'));
+        if (vBoites) vHtml += `<div class="offseason-countdown">${vBoites}</div>`;
+        const vLigneMatch = (pG, pLibelle) => {
+            if (!pG) return '';
+            const vDate = new Date(pG.gameDate);
+            const vQuand = vDate.toLocaleDateString(vLocale(), { weekday:'short', day:'numeric', month:'short' })
+                + ' · ' + vDate.toLocaleTimeString(vLocale(), { hour:'2-digit', minute:'2-digit' });
+            return `<div style="font-size:0.9rem; margin-top:6px;"><span style="color:#888;">${pLibelle}</span><br><strong>${echapperHtml(pG.teams.away.team.name)} @ ${echapperHtml(pG.teams.home.team.name)}</strong><br><small style="color:var(--title-color);">${vQuand}</small></div>`;
+        };
+        vHtml += vLigneMatch(vPreparatoire, t('firstSpringGame'));
+        vHtml += vLigneMatch(vOuverture, t('openingGame'));
+    } catch (vErreur) { console.error('Erreur calendrier hors-saison', vErreur); }
+    try {
+        const vDebutTx = new Date(vAujourdhui); vDebutTx.setDate(vDebutTx.getDate() - 75);
+        const vUrlTx = `https://statsapi.mlb.com/api/v1/transactions?teamId=${pTargetTeamId}&startDate=${vFmt(vDebutTx)}&endDate=${vFmt(vAujourdhui)}`;
+        const vTx = await (await fetch(vUrlTx)).json();
+        const vVues = new Set();
+        const vRecentes = (vTx.transactions || [])
+            .filter(pX => pX.description && !vVues.has(pX.description) && vVues.add(pX.description))
+            .sort((pA, pB) => String(pB.date).localeCompare(String(pA.date)))
+            .slice(0, 5);
+        if (vRecentes.length > 0) {
+            vHtml += `<div style="font-size:0.9rem; color:#888; margin-top:12px; margin-bottom:6px;">${t('recentTransactions')}</div>`;
+            vRecentes.forEach(pX => {
+                const vDateTx = new Date(pX.date + 'T12:00:00').toLocaleDateString(vLocale(), { day:'numeric', month:'short' });
+                vHtml += `<div class="transaction-item"><span class="transaction-date">${vDateTx}</span>${echapperHtml(pX.description)}</div>`;
+            });
+        }
+    } catch (vErreur) { console.error('Erreur transactions', vErreur); }
+    const vHeureMaj = new Date().toLocaleTimeString(vLocale());
+    vHtml += `<div style="font-size:0.75rem; color:#777; margin-top:10px; text-align:right;">${t('lastUpdate')} ${vHeureMaj}</div>`;
+    document.getElementById('divJays').innerHTML = vHtml;
+}
+
 async function fetchBlueJays(pTeamId) {
     if (vTimerMlb) {
         clearInterval(vTimerMlb);
@@ -1292,11 +1371,15 @@ async function fetchBlueJays(pTeamId) {
                     vHtml += `<small style="color: var(--title-color);">${vJourLocal} à ${vHeureLocale}</small>`;
                 }
 
-                const vHeureMaj = new Date().toLocaleTimeString(vLocale());
-                vHtml += `<div style="font-size: 0.75rem; color: #777; margin-top: 10px; text-align: right;">${t('lastUpdate')} ${vHeureMaj}</div>`;
-                document.getElementById('divJays').innerHTML = vHtml || t('noGame');
+                if (vHtml) {
+                    const vHeureMaj = new Date().toLocaleTimeString(vLocale());
+                    vHtml += `<div style="font-size: 0.75rem; color: #777; margin-top: 10px; text-align: right;">${t('lastUpdate')} ${vHeureMaj}</div>`;
+                    document.getElementById('divJays').innerHTML = vHtml;
+                } else {
+                    await afficherHorsSaison(vSportId, vTargetTeamId);
+                }
             } else {
-                document.getElementById('divJays').innerText = t('noRecentGames');
+                await afficherHorsSaison(vSportId, vTargetTeamId);
             }
 
             // Ajustement dynamique du délai : 30s en direct, 5 min sinon
