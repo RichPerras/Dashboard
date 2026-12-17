@@ -1600,14 +1600,34 @@ async function chargerSortiesCinema(pAnnee, pMois) {
         vDoc.querySelectorAll('a[href^="/films/"]').forEach(vLink => {
             const vHref = vLink.getAttribute('href');
             if (!vHref || vHref.length <= 8 || vHref.includes('/numerique') || vHref.includes('/a-venir') || vHref.includes('/criteres')) return;
-            const vLignes = (vLink.innerText || vLink.textContent || '').split('\n').map(pL => pL.trim()).filter(Boolean);
-            const vIdxDate = vLignes.findIndex(pL => vRegexDate.test(pL));
-            if (vIdxDate === -1 || !vLignes[vIdxDate + 1]) return;
-            const vMatch = vLignes[vIdxDate].match(vRegexDate);
+            // DOMParser ne rend pas la page : innerText est vide, on lit les textes des éléments feuilles
+            const vFeuilles = Array.from(vLink.querySelectorAll('*'))
+                .filter(pEl => pEl.children.length === 0)
+                .map(pEl => (pEl.textContent || '').trim())
+                .filter(Boolean);
+            const vLignes = vFeuilles.length > 0 ? vFeuilles
+                : (vLink.textContent || '').split('\n').map(pL => pL.trim()).filter(Boolean);
+            let vIdxDate = vLignes.findIndex(pL => vRegexDate.test(pL));
+            let vTitre = vIdxDate !== -1 ? vLignes.slice(vIdxDate + 1).find(pL => !vRegexDate.test(pL) && !/^sortie/i.test(pL)) : null;
+            let vTexteDate = vIdxDate !== -1 ? vLignes[vIdxDate] : '';
+            if (!vTitre) {
+                // Repli : tout le texte collé, on extrait date puis titre (répété deux fois dans la carte)
+                const vTout = (vLink.textContent || '').replace(/\s+/g, ' ').trim();
+                const vM = vTout.match(vRegexDate);
+                if (!vM) return;
+                vTexteDate = vM[0];
+                const vReste = vTout.slice(vTout.indexOf(vM[0]) + vM[0].length).trim();
+                const vMoitie = vReste.slice(0, Math.ceil(vReste.length / 2));
+                const vIdxRep = vReste.indexOf(vMoitie.slice(0, 12), 1);
+                vTitre = (vIdxRep > 0 ? vReste.slice(0, vIdxRep) : vReste).trim();
+                if (!vTitre) return;
+            }
+            const vMatch = vTexteDate.match(vRegexDate);
+            if (!vMatch) return;
             const vDate = `${vMatch[3]}-${String(vMoisFr[vMatch[2].toLowerCase()]).padStart(2, '0')}-${String(vMatch[1]).padStart(2, '0')}`;
             if (!vDate.startsWith(`${pAnnee}-${vMoisFormate}`)) return;
             const vFilmUrl = `https://www.cinoche.com${vHref}`;
-            vParUrl.set(vFilmUrl, { title: vLignes[vIdxDate + 1], url: vFilmUrl, releaseDate: vDate });
+            vParUrl.set(vFilmUrl, { title: vTitre, url: vFilmUrl, releaseDate: vDate });
         });
         localStorage.setItem(vCleCache, JSON.stringify(Array.from(vParUrl.values())));
     } catch (e) {
