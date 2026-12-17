@@ -1577,6 +1577,51 @@ async function chargerTendancesStreaming(pProviderId) {
 }
 
 
+
+// Complète le mois avec les sorties déjà passées, via TMDB :
+// candidats du mois, puis vérification d'une vraie sortie en salle CA/US.
+async function completerSortiesPassees(pAnnee, pMoisFormate, pParUrl) {
+    const vAujourdhui = new Date().toLocaleDateString('sv-SE');
+    const vDebutMois = `${pAnnee}-${pMoisFormate}-01`;
+    if (vDebutMois > vAujourdhui) return;
+    const vFin = vAujourdhui < `${pAnnee}-${pMoisFormate}-31` ? vAujourdhui : `${pAnnee}-${pMoisFormate}-31`;
+    const vCle = '140ea31987a6d13873f398d3bdf8c383';
+    const vLangueApi = vLangue === 'en' ? 'en-CA' : 'fr-CA';
+    const vCandidats = new Map();
+    const vChercher = async (pParams, pPages, pFiltre) => {
+        for (let vPage = 1; vPage <= pPages; vPage++) {
+            const vData = await (await fetch(`https://api.themoviedb.org/3/discover/movie?api_key=${vCle}&language=${vLangueApi}&${pParams}&page=${vPage}`)).json();
+            (vData.results || []).forEach(pFilm => { if (pFiltre(pFilm)) vCandidats.set(pFilm.id, pFilm); });
+            if (vPage >= (vData.total_pages || 1)) break;
+        }
+    };
+    await vChercher(`region=CA&with_release_type=2|3&release_date.gte=${vDebutMois}&release_date.lte=${vFin}&sort_by=popularity.desc`, 3,
+        pFilm => ['en', 'fr'].includes(pFilm.original_language));
+    await vChercher(`primary_release_date.gte=${vDebutMois}&primary_release_date.lte=${vFin}&sort_by=popularity.desc`, 2,
+        pFilm => ['en', 'fr'].includes(pFilm.original_language) && pFilm.popularity >= 8);
+
+    const vNormaliser = pTitre => pTitre.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]/g, '');
+    const vTitresConnus = new Set(Array.from(pParUrl.values()).map(pFilm => vNormaliser(pFilm.title)));
+
+    await Promise.all(Array.from(vCandidats.values()).map(async pFilm => {
+        try {
+            const vData = await (await fetch(`https://api.themoviedb.org/3/movie/${pFilm.id}/release_dates?api_key=${vCle}`)).json();
+            const vDates = { CA: [], US: [] };
+            (vData.results || []).forEach(pPays => {
+                if (!vDates[pPays.iso_3166_1]) return;
+                pPays.release_dates.forEach(pSortie => {
+                    if ([2, 3].includes(pSortie.type)) vDates[pPays.iso_3166_1].push(pSortie.release_date.slice(0, 10));
+                });
+            });
+            const vDate = (vDates.CA.length ? vDates.CA : vDates.US).sort()[0];
+            if (!vDate || vDate < vDebutMois || vDate > vFin) return;
+            if (vTitresConnus.has(vNormaliser(pFilm.title))) return;
+            const vUrl = `https://www.themoviedb.org/movie/${pFilm.id}`;
+            pParUrl.set(vUrl, { title: pFilm.title, url: vUrl, releaseDate: vDate });
+        } catch (e) { /* candidat ignoré */ }
+    }));
+}
+
 async function chargerSortiesCinema(pAnnee, pMois) {
     const vContainer = document.getElementById('divMonthlyGames');
     vContainer.innerText = t('loading');
@@ -1634,6 +1679,11 @@ async function chargerSortiesCinema(pAnnee, pMois) {
         if (vParUrl.size === 0) { vContainer.innerText = `${t('releasesError')}: ${e.message}`; return; }
         console.error('Cinoche indisponible, cache local utilisé', e);
     }
+
+    try {
+        await completerSortiesPassees(pAnnee, vMoisFormate, vParUrl);
+        localStorage.setItem(vCleCache, JSON.stringify(Array.from(vParUrl.values())));
+    } catch (e) { console.error('Complétion TMDB impossible', e); }
 
     vAllMovies = Array.from(vParUrl.values())
         .sort((pA, pB) => String(pA.releaseDate).localeCompare(String(pB.releaseDate)) || pA.title.localeCompare(pB.title));
