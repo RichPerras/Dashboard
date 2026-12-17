@@ -1,6 +1,6 @@
 // Service worker du Tableau de Bord : réseau d'abord, cache en secours.
 const vCache = 'dashboard-v1';
-const vFichiers = ['./Dashboard.html', './manifest.webmanifest', './icon.svg', './icon-512.png'];
+const vFichiers = ['./Dashboard.html', './manifest.webmanifest', './icon.svg'];
 
 self.addEventListener('install', pEvent => {
     pEvent.waitUntil(caches.open(vCache).then(pC => pC.addAll(vFichiers)).then(() => self.skipWaiting()));
