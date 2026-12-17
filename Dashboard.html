@@ -287,6 +287,8 @@ body.pipboy .btn-pagination:disabled {
 .offseason-label { font-size: 0.8rem; opacity: 0.85; }
 .transaction-item { font-size: 0.88rem; margin-bottom: 6px; line-height: 1.35; }
 .transaction-date { color: var(--title-color); font-weight: bold; margin-right: 6px; white-space: nowrap; }
+.movie-date { color: var(--title-color); font-weight: bold; margin-right: 6px; white-space: nowrap; font-size: 0.85em; }
+.movie-past { opacity: 0.55; }
 @media (max-width: 600px) {
     .offseason-countdown { gap: 6px; margin: 6px 0; flex-wrap: nowrap; }
     .offseason-box { min-width: 0; padding: 6px 4px; }
@@ -1578,44 +1580,46 @@ async function chargerTendancesStreaming(pProviderId) {
 async function chargerSortiesCinema(pAnnee, pMois) {
     const vContainer = document.getElementById('divMonthlyGames');
     vContainer.innerText = t('loading');
-    
+    const vMoisFormate = String(pMois).padStart(2, '0');
+    const vCleCache = `dashboard_cinema_${pAnnee}-${vMoisFormate}`;
+
+    // Cache local du mois : Cinoche retire les films dès leur sortie passée,
+    // on conserve donc tout ce qui a été vu pour afficher le mois au complet.
+    let vCache = [];
+    try { vCache = JSON.parse(localStorage.getItem(vCleCache)) || []; } catch (e) { vCache = []; }
+    const vParUrl = new Map(vCache.map(pFilm => [pFilm.url, pFilm]));
+
     try {
-        const vUrl = `https://www.cinoche.com/films/a-venir/${pAnnee}-${pMois}`;
+        const vUrl = `https://www.cinoche.com/films/a-venir/${pAnnee}-${vMoisFormate}`;
         const vResponse = await fetch(vUrl);
         if (!vResponse.ok) throw new Error('Network response was not ok');
-        
-        const vText = await vResponse.text();
-        const vParser = new DOMParser();
-        const vDoc = vParser.parseFromString(vText, 'text/html');
-        
-        const vCards = Array.from(vDoc.querySelectorAll('a[href^="/films/"]'));
-        const vMoviesMap = new Map();
-        
-        vCards.forEach(vLink => {
+        const vDoc = new DOMParser().parseFromString(await vResponse.text(), 'text/html');
+        const vMoisFr = { janvier:1, février:2, fevrier:2, mars:3, avril:4, mai:5, juin:6, juillet:7, août:8, aout:8, septembre:9, octobre:10, novembre:11, décembre:12, decembre:12 };
+        const vRegexDate = /(\d{1,2})(?:er)?\s+(janvier|février|fevrier|mars|avril|mai|juin|juillet|août|aout|septembre|octobre|novembre|décembre|decembre)\s+(\d{4})/i;
+
+        vDoc.querySelectorAll('a[href^="/films/"]').forEach(vLink => {
             const vHref = vLink.getAttribute('href');
-            if (vHref && vHref.length > 8 && !vHref.includes('/numerique') && !vHref.includes('/a-venir') && !vHref.includes('/criteres')) {
-                let vTitle = vLink.innerText.trim().replace(/\s+/g, ' ');
-                if (vTitle.length > 2 && !vMoviesMap.has(vHref)) {
-                    if (!vTitle.startsWith('Films') && !vTitle.startsWith('Trier') && !vTitle.startsWith('Sortie')) {
-                        vMoviesMap.set(vHref, { title: vTitle, url: `https://www.cinoche.com${vHref}` });
-                    }
-                }
-            }
+            if (!vHref || vHref.length <= 8 || vHref.includes('/numerique') || vHref.includes('/a-venir') || vHref.includes('/criteres')) return;
+            const vLignes = (vLink.innerText || vLink.textContent || '').split('\n').map(pL => pL.trim()).filter(Boolean);
+            const vIdxDate = vLignes.findIndex(pL => vRegexDate.test(pL));
+            if (vIdxDate === -1 || !vLignes[vIdxDate + 1]) return;
+            const vMatch = vLignes[vIdxDate].match(vRegexDate);
+            const vDate = `${vMatch[3]}-${String(vMoisFr[vMatch[2].toLowerCase()]).padStart(2, '0')}-${String(vMatch[1]).padStart(2, '0')}`;
+            if (!vDate.startsWith(`${pAnnee}-${vMoisFormate}`)) return;
+            const vFilmUrl = `https://www.cinoche.com${vHref}`;
+            vParUrl.set(vFilmUrl, { title: vLignes[vIdxDate + 1], url: vFilmUrl, releaseDate: vDate });
         });
-        
-        vAllMovies = Array.from(vMoviesMap.values());
-        vCurrentPage = 1;
-        
-        if (vAllMovies.length === 0) {
-            vContainer.innerText = t('noReleases');
-            return;
-        }
-        
-        afficherPageCourante();
-        
+        localStorage.setItem(vCleCache, JSON.stringify(Array.from(vParUrl.values())));
     } catch (e) {
-        vContainer.innerText = `${t('releasesError')}: ${e.message}`;
+        if (vParUrl.size === 0) { vContainer.innerText = `${t('releasesError')}: ${e.message}`; return; }
+        console.error('Cinoche indisponible, cache local utilisé', e);
     }
+
+    vAllMovies = Array.from(vParUrl.values())
+        .sort((pA, pB) => String(pA.releaseDate).localeCompare(String(pB.releaseDate)) || pA.title.localeCompare(pB.title));
+    vCurrentPage = 1;
+    if (vAllMovies.length === 0) { vContainer.innerText = t('noReleases'); return; }
+    afficherPageCourante();
 }
 
 function afficherPageCourante() {
@@ -1647,7 +1651,14 @@ function afficherPageCourante() {
             vLienHtml = `<a href="${vMovie.url}" target="_blank" style="color: var(--title-color); text-decoration: underline;">${vMovie.title}</a>`;
         }
 
-        vHtml += `<li style="margin-bottom: 8px;">${vLienHtml}</li>`;
+        let vDateHtml = '';
+        let vClassePassee = '';
+        if (vMovie.releaseDate) {
+            const vDateSortie = new Date(vMovie.releaseDate + 'T12:00:00');
+            vDateHtml = `<span class="movie-date">${vDateSortie.toLocaleDateString(vLocale(), { day: 'numeric', month: 'short' })}</span>`;
+            if (vDateSortie < new Date(new Date().toDateString())) vClassePassee = ' class="movie-past"';
+        }
+        vHtml += `<li${vClassePassee} style="margin-bottom: 8px;">${vDateHtml}${vLienHtml}</li>`;
     });
     
     vHtml += '</ul>';
