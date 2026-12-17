@@ -1694,8 +1694,8 @@ async function chargerSortiesCinema(pAnnee, pMois) {
         });
         localStorage.setItem(vCleCache, JSON.stringify(Array.from(vParUrl.values())));
     } catch (e) {
-        if (vParUrl.size === 0) { vContainer.innerText = `${t('releasesError')}: ${e.message}`; return; }
-        console.error('Cinoche indisponible, cache local utilisé', e);
+        // Mois passé ou Cinoche indisponible : on continue avec le cache et TMDB
+        console.error('Cinoche indisponible pour ce mois, on complète autrement', e);
     }
 
     try {
