@@ -1584,7 +1584,9 @@ async function completerSortiesPassees(pAnnee, pMoisFormate, pParUrl) {
     const vAujourdhui = new Date().toLocaleDateString('sv-SE');
     const vDebutMois = `${pAnnee}-${pMoisFormate}-01`;
     if (vDebutMois > vAujourdhui) return;
-    const vFin = vAujourdhui < `${pAnnee}-${pMoisFormate}-31` ? vAujourdhui : `${pAnnee}-${pMoisFormate}-31`;
+    const vDernierJour = new Date(pAnnee, Number(pMoisFormate), 0).getDate();
+    const vFinMois = `${pAnnee}-${pMoisFormate}-${String(vDernierJour).padStart(2, '0')}`;
+    const vFin = vAujourdhui < vFinMois ? vAujourdhui : vFinMois;
     const vCle = '140ea31987a6d13873f398d3bdf8c383';
     const vLangueApi = vLangue === 'en' ? 'en-CA' : 'fr-CA';
     const vCandidats = new Map();
@@ -1706,9 +1708,7 @@ async function chargerSortiesCinema(pAnnee, pMois) {
     // Positionner sur la page de la journée : première sortie d'aujourd'hui ou à venir
     const vAujourdhui = new Date().toLocaleDateString('sv-SE');
     const vIdxJour = vAllMovies.findIndex(pFilm => String(pFilm.releaseDate) >= vAujourdhui);
-    vCurrentPage = vIdxJour === -1
-        ? Math.max(1, Math.ceil(vAllMovies.length / vItemsPerPage))
-        : Math.floor(vIdxJour / vItemsPerPage) + 1;
+    vCurrentPage = (vIdxJour <= 0) ? 1 : Math.floor(vIdxJour / vItemsPerPage) + 1;
     if (vAllMovies.length === 0) { vContainer.innerText = t('noReleases'); return; }
     afficherPageCourante();
 }
