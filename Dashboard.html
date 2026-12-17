@@ -1365,11 +1365,15 @@ async function fetchBlueJays(pTeamId) {
                     vHtml += `<small style="color: var(--title-color);">${vJourLocal} à ${vHeureLocale}</small>`;
                 }
 
-                const vHeureMaj = new Date().toLocaleTimeString(vLocale());
-                vHtml += `<div style="font-size: 0.75rem; color: #777; margin-top: 10px; text-align: right;">${t('lastUpdate')} ${vHeureMaj}</div>`;
-                document.getElementById('divJays').innerHTML = vHtml || t('noGame');
+                if (vHtml) {
+                    const vHeureMaj = new Date().toLocaleTimeString(vLocale());
+                    vHtml += `<div style="font-size: 0.75rem; color: #777; margin-top: 10px; text-align: right;">${t('lastUpdate')} ${vHeureMaj}</div>`;
+                    document.getElementById('divJays').innerHTML = vHtml;
+                } else {
+                    await afficherHorsSaison(vSportId, vTargetTeamId);
+                }
             } else {
-                document.getElementById('divJays').innerText = t('noRecentGames');
+                await afficherHorsSaison(vSportId, vTargetTeamId);
             }
 
             // Ajustement dynamique du délai : 30s en direct, 5 min sinon
