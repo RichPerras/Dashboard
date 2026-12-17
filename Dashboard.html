@@ -283,10 +283,16 @@ body.pipboy .btn-pagination:disabled {
     flex: 1; min-width: 130px; text-align: center; padding: 10px 6px;
     background-color: var(--stat-bg); border: 1px solid var(--border-color); border-radius: 8px;
 }
-.offseason-days { font-size: 1.7rem; font-weight: bold; color: var(--title-color); line-height: 1.1; }
+.offseason-days { font-size: 1.35rem; font-weight: bold; color: var(--title-color); line-height: 1.1; }
 .offseason-label { font-size: 0.8rem; opacity: 0.85; }
 .transaction-item { font-size: 0.88rem; margin-bottom: 6px; line-height: 1.35; }
 .transaction-date { color: var(--title-color); font-weight: bold; margin-right: 6px; white-space: nowrap; }
+@media (max-width: 600px) {
+    .offseason-countdown { gap: 6px; margin: 6px 0; flex-wrap: nowrap; }
+    .offseason-box { min-width: 0; padding: 6px 4px; }
+    .offseason-days { font-size: 1.05rem; }
+    .offseason-label { font-size: 0.68rem; line-height: 1.25; }
+}
 </style>
 </head>
 <body>
