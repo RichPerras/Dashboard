@@ -245,6 +245,37 @@ body.pipboy .btn-pagination:disabled {
     text-shadow: none;
     opacity: 0.5;
 }
+
+/* === ENGRENAGE ET POPUP DES SECTIONS === */
+.btn-settings {
+    background-color: var(--button-bg); color: var(--text-color);
+    border: 1px solid var(--border-color); border-radius: 50%;
+    width: 34px; height: 34px; font-size: 1.05rem; cursor: pointer;
+    display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+}
+.btn-settings:hover { filter: brightness(1.3); }
+#dlgSections {
+    background-color: var(--card-bg); color: var(--text-color);
+    border: 1px solid var(--border-color); border-radius: 10px;
+    padding: 18px; width: calc(100% - 40px); max-width: 340px;
+    font-family: var(--font-family); box-shadow: var(--box-shadow);
+}
+#dlgSections::backdrop { background: rgba(0,0,0,0.65); }
+#dlgSections h2 { margin-bottom: 12px; }
+.section-option {
+    display: flex; align-items: center; gap: 10px; padding: 10px 8px;
+    border: 1px solid var(--border-color); border-radius: 8px;
+    margin-bottom: 8px; cursor: pointer; font-size: 1rem;
+    background-color: var(--stat-bg);
+}
+.section-option input { width: 19px; height: 19px; accent-color: var(--title-color); cursor: pointer; }
+.btn-close-sections {
+    width: 100%; padding: 10px; margin-top: 6px; cursor: pointer;
+    background-color: var(--button-bg); color: var(--text-color);
+    border: 1px solid var(--border-color); border-radius: 8px;
+    font-family: var(--font-family); font-weight: bold; font-size: 0.95rem;
+}
+.card.section-hidden { display: none !important; }
 </style>
 </head>
 <body>
@@ -258,6 +289,8 @@ body.pipboy .btn-pagination:disabled {
         </label>
     </div>
 
+    <button type="button" class="btn-settings" onclick="ouvrirSections()" data-i18n-title="settingsTitle" title="Choisir les sections à afficher" aria-label="Choisir les sections à afficher">⚙️</button>
+
     <div class="toggle-container language-toggle">
         <span class="toggle-label">FR</span>
         <label class="switch">
@@ -267,6 +300,16 @@ body.pipboy .btn-pagination:disabled {
         <span class="toggle-label">EN</span>
     </div>
 </div>
+
+<!-- POPUP : CHOIX DES SECTIONS AFFICHÉES -->
+<dialog id="dlgSections" aria-label="Sections à afficher">
+    <h2 data-i18n="sectionsTitle">⚙️ Sections à afficher</h2>
+    <label class="section-option"><input type="checkbox" data-section="card-heure" onchange="basculerSection(this)"><span data-i18n="sectionTime">🕒 Heure locale</span></label>
+    <label class="section-option"><input type="checkbox" data-section="card-meteo" onchange="basculerSection(this)"><span data-i18n="sectionWeather">🌤️ Météo</span></label>
+    <label class="section-option"><input type="checkbox" data-section="card-mlb" onchange="basculerSection(this)"><span data-i18n="sectionMlb">⚾ Baseball (MLB/AAA/AA)</span></label>
+    <label class="section-option"><input type="checkbox" data-section="card-media" onchange="basculerSection(this)"><span data-i18n="sectionMedia">🎬 Médias (jeux, cinéma, diffusion)</span></label>
+    <button type="button" class="btn-close-sections" onclick="document.getElementById('dlgSections').close()" data-i18n="close">Fermer</button>
+</dialog>
 
 <!-- CONTENEUR OBLIGATOIRE POUR LA SAUVEGARDE ET LE DRAG & DROP -->
 <div id="dashboard-container">
@@ -422,7 +465,10 @@ body.pipboy .btn-pagination:disabled {
                 noReleases: "Aucune sortie majeure trouvée pour ce mois.", release: "Sortie :",
                 unknownDate: "Date inconnue", collectiveError: "Erreur collective", releasesError: "Impossible de charger les sorties",
                 prevPage: "Précédent", nextPage: "Suivant",
-                today: "Aujourd'hui", tomorrow: "Demain", feelsLike: "Ressenti"
+                today: "Aujourd'hui", tomorrow: "Demain", feelsLike: "Ressenti",
+                settingsTitle: "Choisir les sections à afficher", sectionsTitle: "⚙️ Sections à afficher",
+                sectionTime: "🕒 Heure locale", sectionWeather: "🌤️ Météo", sectionMlb: "⚾ Baseball (MLB/AAA/AA)",
+                sectionMedia: "🎬 Médias (jeux, cinéma, diffusion)", close: "Fermer"
             },
             en: {
                 pageTitle: "Dashboard", localTime: "🕒 Local time", weather: "🌤️ Weather:", mlb: "⚾ MLB:", gameReleases: "🎮 Video game releases",
@@ -441,7 +487,10 @@ body.pipboy .btn-pagination:disabled {
                 noReleases: "No major releases found for this month.", release: "Release:",
                 unknownDate: "Unknown date", collectiveError: "Team error", releasesError: "Unable to load releases",
                 prevPage: "Previous", nextPage: "Next",
-                today: "Today", tomorrow: "Tomorrow", feelsLike: "Feels like"
+                today: "Today", tomorrow: "Tomorrow", feelsLike: "Feels like",
+                settingsTitle: "Choose sections to show", sectionsTitle: "⚙️ Sections to show",
+                sectionTime: "🕒 Local time", sectionWeather: "🌤️ Weather", sectionMlb: "⚾ Baseball (MLB/AAA/AA)",
+                sectionMedia: "🎬 Media (games, movies, streaming)", close: "Close"
             }
         };
         let vLangue = localStorage.getItem('language') || 'fr';
@@ -524,6 +573,36 @@ function chargerPreferences() {
         });
     }
 }
+        // --- 0. Sections affichées (engrenage ⚙️) ---
+const vSections = ['card-heure', 'card-meteo', 'card-mlb', 'card-media'];
+function chargerSections() {
+    let vVisibles = vSections;
+    try {
+        const vStocke = JSON.parse(localStorage.getItem('dashboard_sections'));
+        if (Array.isArray(vStocke)) vVisibles = vStocke;
+    } catch (e) { /* préférence illisible : tout afficher */ }
+    vSections.forEach(pId => {
+        const vCarte = document.getElementById(pId);
+        if (vCarte) vCarte.classList.toggle('section-hidden', !vVisibles.includes(pId));
+        const vCase = document.querySelector('#dlgSections input[data-section="' + pId + '"]');
+        if (vCase) vCase.checked = vVisibles.includes(pId);
+    });
+}
+function ouvrirSections() {
+    chargerSections();
+    document.getElementById('dlgSections').showModal();
+}
+function basculerSection(pCase) {
+    const vCarte = document.getElementById(pCase.dataset.section);
+    if (vCarte) vCarte.classList.toggle('section-hidden', !pCase.checked);
+    const vVisibles = vSections.filter(pId => {
+        const vC = document.querySelector('#dlgSections input[data-section="' + pId + '"]');
+        return vC && vC.checked;
+    });
+    localStorage.setItem('dashboard_sections', JSON.stringify(vVisibles));
+}
+document.addEventListener('DOMContentLoaded', chargerSections);
+
         // --- 1. Gestion de la réduction des cartes ---
 function toggleCard(pBouton) {
     const vCarte = pBouton.closest('.card');
