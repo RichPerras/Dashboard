@@ -1613,7 +1613,23 @@ async function completerSortiesPassees(pAnnee, pMoisFormate, pParUrl) {
                     if ([2, 3].includes(pSortie.type)) vDates[pPays.iso_3166_1].push(pSortie.release_date.slice(0, 10));
                 });
             });
-            const vDate = (vDates.CA.length ? vDates.CA : vDates.US).sort()[0];
+            let vDate = vDates.CA.sort()[0];
+            if (!vDate) {
+                // Pas de date canadienne chez TMDB : on garde seulement si Cinoche
+                // a une fiche du film, signe d'une sortie au Québec.
+                const vSlug = pTitre => pTitre.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+                    .replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+                const vSlugs = [...new Set([vSlug(pFilm.title), vSlug(pFilm.original_title || '')].filter(Boolean))];
+                let vAuQuebec = false;
+                for (const vS of vSlugs) {
+                    try {
+                        const vRep = await fetch(`https://www.cinoche.com/films/${vS}`, { method: 'HEAD' });
+                        if (vRep.ok) { vAuQuebec = true; break; }
+                    } catch (e) { /* fiche introuvable ou réseau */ }
+                }
+                if (!vAuQuebec) return;
+                vDate = vDates.US.sort()[0];
+            }
             if (!vDate || vDate < vDebutMois || vDate > vFin) return;
             if (vTitresConnus.has(vNormaliser(pFilm.title))) return;
             const vUrl = `https://www.themoviedb.org/movie/${pFilm.id}`;
@@ -1632,7 +1648,7 @@ async function chargerSortiesCinema(pAnnee, pMois) {
     // on conserve donc tout ce qui a été vu pour afficher le mois au complet.
     let vCache = [];
     try { vCache = JSON.parse(localStorage.getItem(vCleCache)) || []; } catch (e) { vCache = []; }
-    const vParUrl = new Map(vCache.map(pFilm => [pFilm.url, pFilm]));
+    const vParUrl = new Map(vCache.filter(pFilm => pFilm.url.includes('cinoche.com')).map(pFilm => [pFilm.url, pFilm]));
 
     try {
         const vUrl = `https://www.cinoche.com/films/a-venir/${pAnnee}-${vMoisFormate}`;
