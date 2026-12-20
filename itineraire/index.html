@@ -131,7 +131,65 @@ body.pipboy a.yaller{background-color:#1ff042;color:#020d04;border-radius:2px;te
 .pied{color:var(--muted);font-size:.82rem;line-height:1.5}
 .erreur{color:#ff6b5e;font-weight:600}
 body.pipboy .erreur{color:#1ff042}
-@media(max-width:520px){.compteurs{grid-template-columns:1fr 1fr 1fr;gap:6px}.compteur{padding:6px 2px}.compteur .lab{font-size:.7rem}.compteur .ctl{gap:5px}.compteur button{width:28px;height:28px}}
+/* === PLACEMENT MOBILE (audit 320/360/390/430 px, 2026-12-20) === */
+html{-webkit-text-size-adjust:100%}
+body{padding:max(8px,env(safe-area-inset-top)) max(8px,env(safe-area-inset-right)) 8px max(8px,env(safe-area-inset-left))}
+main{padding-bottom:calc(40px + env(safe-area-inset-bottom))}
+button,a{-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+button:focus-visible,a:focus-visible,input[type=text]:focus-visible{outline:2px solid var(--title-color);outline-offset:2px}
+/* Les enfants flex/grid peuvent rétrécir : plus de débordement par mot long */
+.tete h3,.recent a,.etape>div,.couts span,.chiffres>div,.tri button,.compteur,.rang button{min-width:0}
+h1,.sous,.verdict,.resume,.note,.pied,.opt h3,.etape,.couts,.recent a,.sugg button,.compteur .lab{overflow-wrap:anywhere}
+.opt .tete{flex-wrap:wrap;align-items:flex-start}
+.opt h3{flex:1 1 12em;line-height:1.3}
+.badge{flex:0 0 auto;margin-top:2px}
+.resume,.verdict{line-height:1.45}
+.chiffres{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr);gap:8px 14px}
+.chiffres b{overflow-wrap:anywhere;line-height:1.2}
+.couts div{align-items:baseline}
+.couts b{flex:0 1 auto;text-align:right;overflow-wrap:anywhere}
+.etape>div{flex:1}
+.recent a{display:flex;align-items:center;min-height:44px;line-height:1.35;padding:4px 0}
+.recent .x{flex:0 0 auto;width:44px;height:44px;padding:0}
+.sugg{max-height:55vh;overflow-y:auto;-webkit-overflow-scrolling:touch}
+.sugg button{min-height:48px;line-height:1.35}
+input[type=text]{min-height:48px}
+button.act{min-height:44px;padding:8px 14px}
+.rang button{flex:1}
+.tri button{min-height:44px}
+.tri span{flex:0 0 auto}
+a.yaller{display:inline-flex;align-items:center;min-height:44px;vertical-align:middle}
+.detbtn{display:inline-flex;align-items:center;min-height:44px}
+.toggle-container{min-height:44px;padding-left:6px}
+.switch{flex:0 0 auto}
+@media(max-width:520px){
+    body{padding:max(6px,env(safe-area-inset-top)) max(6px,env(safe-area-inset-right)) 6px max(6px,env(safe-area-inset-left))}
+    .carte{padding:10px 8px}
+    h1{font-size:1.05rem}
+    .sous{font-size:.88rem;line-height:1.4}
+    .top-bar{margin-bottom:4px}
+    /* Compteurs : 2 colonnes + électriques pleine largeur, boutons tactiles 40 px */
+    .compteurs{grid-template-columns:1fr 1fr;gap:8px}
+    .compteur{padding:8px 6px}
+    .compteur:last-child{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;gap:10px;text-align:left;padding:8px 12px}
+    .compteur:last-child .ctl{margin-top:0}
+    .compteur .lab{font-size:.8rem}
+    .compteur .ctl{gap:8px}
+    .compteur button{width:40px;height:40px;flex:0 0 auto}
+    .compteur b{min-width:2ch}
+    .tri{gap:6px}
+    .chiffres b{font-size:1.15rem}
+    .couts{padding:8px 10px}
+    .details{font-size:.92rem}
+    .etape{gap:8px}
+    body.pipboy .tri button,body.pipboy button.act,body.pipboy a.yaller{letter-spacing:.5px}
+}
+@media(max-width:360px){
+    .chiffres{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+    .chiffres b{font-size:1.05rem}
+    .tri span{display:none}
+    #go{font-size:1rem;padding:13px 8px}
+}
 </style>
 </head>
 <body>
