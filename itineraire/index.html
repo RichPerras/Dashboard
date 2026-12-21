@@ -160,6 +160,8 @@ h1,.sous,.verdict,.resume,.note,.pied,.opt h3,.etape,.couts,.recent a,.sugg butt
 .recent .x{flex:0 0 auto;width:44px;height:44px;padding:0}
 .sugg{max-height:55vh;overflow-y:auto;-webkit-overflow-scrolling:touch}
 .sugg button{min-height:48px;line-height:1.35}
+.sugg .aucun{padding:11px 10px;color:var(--text-color);font-size:.95rem;line-height:1.35;overflow-wrap:anywhere}
+.sugg .aucun small{color:var(--muted);display:block;margin-top:2px}
 input[type=text]{min-height:48px}
 button.act{min-height:44px;padding:8px 14px}
 .rang button{flex:1}
@@ -246,7 +248,7 @@ a.yaller{display:inline-flex;align-items:center;min-height:44px;vertical-align:m
 
 <div class="pied-info">
   <button id="btnInfo" type="button" aria-label="À propos des estimations" aria-expanded="false" aria-controls="infoEstimations" title="À propos des estimations">ⓘ</button>
-  <p class="pied" id="infoEstimations" hidden>Estimations seulement : temps d'auto sans trafic en temps réel, attente moyenne sur le quai, marche estimée, prix de stationnement approximatifs (incitatifs payants obligatoires inclus au coût : Longueuil et Angrignon ≈ 15 $/jour, De la Concorde 9,25 $/jour; Angrignon gratuit la nuit de 21 h à 7 h). Tarifs ARTM du 1<sup>er</sup> juillet 2026 (A 3,75 $, AB 5,00 $, ABC 7,00 $; aller-retour 2 passages 7,00 / 9,75 / 13,50 $). Réseau : 68 stations de métro STM et 21 stations du REM en service (antennes Brossard, Deux-Montagnes et Anse-à-l'Orme), données extraites en décembre 2026. Autobus du dernier bout : STM en détail; STL, exo et RTL non couverts en détail (lien d'itinéraire fourni). Géocodage OpenStreetMap/Nominatim, itinéraires auto OSRM, calculs faits dans ton navigateur; rien n'est envoyé à un serveur à nous. Trajets récents gardés seulement dans ton navigateur.</p>
+  <p class="pied" id="infoEstimations" hidden>Estimations seulement : temps d'auto sans trafic en temps réel, attente moyenne sur le quai, marche estimée, prix de stationnement approximatifs (incitatifs payants obligatoires inclus au coût : Longueuil et Angrignon ≈ 15 $/jour, De la Concorde 9,25 $/jour; Angrignon gratuit la nuit de 21 h à 7 h). Tarifs ARTM du 1<sup>er</sup> juillet 2026 (A 3,75 $, AB 5,00 $, ABC 7,00 $; aller-retour 2 passages 7,00 / 9,75 / 13,50 $). Réseau : 68 stations de métro STM et 21 stations du REM en service (antennes Brossard, Deux-Montagnes et Anse-à-l'Orme), données extraites en décembre 2026. Autobus du dernier bout : STM en détail; STL, exo et RTL non couverts en détail (lien d'itinéraire fourni). Géocodage OpenStreetMap (Nominatim, repli Photon pour les lieux nommés), itinéraires auto OSRM, calculs faits dans ton navigateur; rien n'est envoyé à un serveur à nous. Trajets récents gardés seulement dans ton navigateur.</p>
 </div>
 </main>
 
@@ -470,23 +472,88 @@ function majCompteurs(){$('nPersonnes').textContent=compteurs.personnes;$('nAuto
 // position reelle si connue, sinon depart choisi, sinon region de Montreal.
 function pointRef(){return maPosition||origin||{lat:45.5019,lon:-73.5674}}
 function trierParDistance(res,ref){return res.map(r=>({...r,distKm:hav(ref,r)})).sort((a,b)=>a.distKm-b.distKm)}
-async function geocode(q){
-  const ref=pointRef();
+function normTxt(t){return (t||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,' ').trim()}
+// Un resultat de repli n'est garde que si la majorite des mots significatifs de
+// la recherche (ville exclue) se retrouve dans son nom/adresse : evite qu'un
+// repli flou propose par exemple « Prison de Bordeaux » pour « Prison Island ».
+function pertinent(q,texte){
+  const ignore=['montreal','laval','longueuil','quebec','canada'];
+  const toks=normTxt(q).split(' ').filter(t=>t.length>=3&&!ignore.includes(t));
+  if(!toks.length)return true;
+  const mots=new Set(normTxt(texte).split(' '));
+  const hits=toks.filter(t=>mots.has(t)||mots.has(t+'s')||(t.endsWith('s')&&mots.has(t.slice(0,-1)))).length;
+  return hits/toks.length>0.5;
+}
+async function nominatim(q,ref){
   // viewbox centre sur le point de reference (bounded=0 : biaise sans exclure,
   // un lieu lointain comme Rimouski reste trouvable), puis tri par distance.
   const vb=[ref.lon-0.8,ref.lat+0.55,ref.lon+0.8,ref.lat-0.55].map(v=>v.toFixed(4)).join(',');
   const u='https://nominatim.openstreetmap.org/search?format=jsonv2&limit=12&countrycodes=ca&bounded=0&viewbox='+vb+'&q='+encodeURIComponent(q);
   const r=await fetch(u);const j=await r.json();
-  const res=j.map(x=>({name:x.name||x.display_name.split(',')[0],address:x.display_name,lat:+x.lat,lon:+x.lon}));
-  return trierParDistance(res,ref).slice(0,6);
+  return j.map(x=>({name:x.name||x.display_name.split(',')[0],address:x.display_name,lat:+x.lat,lon:+x.lon}));
+}
+// Repli Photon (meme base OpenStreetMap, index de recherche different) : attrape
+// des commerces/lieux nommes que Nominatim ne retourne pas.
+async function photon(q,ref){
+  const u='https://photon.komoot.io/api/?limit=10&lang=fr&lat='+ref.lat+'&lon='+ref.lon+'&q='+encodeURIComponent(q);
+  const r=await fetch(u);const j=await r.json();
+  return (j.features||[]).map(f=>{
+    const p=f.properties||{},c=(f.geometry&&f.geometry.coordinates)||[];
+    const rue=[p.housenumber,p.street].filter(Boolean).join(' ');
+    const address=[rue,p.city,p.state,p.postcode].filter(Boolean).join(', ');
+    return{name:p.name||rue||p.city||'',address,lat:+c[1],lon:+c[0],pays:p.countrycode};
+  }).filter(x=>x.name&&isFinite(x.lat)&&isFinite(x.lon)&&(!x.pays||x.pays==='CA')&&pertinent(q,x.name+' '+x.address));
+}
+// Si la recherche nomme une ville, un resultat de repli doit etre dans cette
+// ville ou a moins de 75 km du point de reference : pas d'homonyme lointain
+// (ex. l'ilot « Prison Island » en Ontario pour « Prison Island Montreal »).
+function villeOk(q,r,ref){
+  const villes=['montreal','laval','longueuil','quebec'];
+  const demandees=villes.filter(v=>normTxt(q).split(' ').includes(v));
+  if(!demandees.length)return true;
+  const texte=normTxt(r.name+' '+r.address).split(' ');
+  return demandees.some(v=>texte.includes(v))||hav(ref,r)<=75;
+}
+function dedupe(res){
+  const vus=new Set();
+  return res.filter(r=>{const k=normTxt(r.name)+'@'+r.lat.toFixed(3)+','+r.lon.toFixed(3);
+    if(vus.has(k))return false;vus.add(k);return true});
+}
+async function geocode(q){
+  const ref=pointRef();
+  // Nominatim et Photon en parallele : Photon, biaise par la position, trouve
+  // souvent mieux les commerces et les chaines pres de l'utilisateur.
+  const [nom,pho]=await Promise.allSettled([nominatim(q,ref),photon(q,ref)]);
+  let res=(nom.status==='fulfilled'?nom.value:[])
+    .concat(pho.status==='fulfilled'?pho.value.filter(r=>villeOk(q,r,ref)):[]);
+  if(nom.status==='rejected'&&pho.status==='rejected')throw nom.reason;
+  if(!res.length){
+    // Variante sans la ville : « Prison Island Montreal » -> « Prison Island ».
+    // Garde seulement les resultats pertinents a moins de 100 km du point de
+    // reference, pour ne pas proposer un homonyme lointain.
+    const v=q.replace(/\b(montréal|montreal|laval|longueuil|québec|quebec)\b/gi,'').replace(/\s+/g,' ').trim();
+    if(v.length>=3&&normTxt(v)!==normTxt(q)){
+      let cand=[];
+      try{cand=cand.concat(await nominatim(v,ref))}catch(e){}
+      try{cand=cand.concat(await photon(v,ref))}catch(e){}
+      res=cand.filter(r=>pertinent(v,r.name+' '+r.address)&&villeOk(q,r,ref)&&hav(ref,r)<=100);
+    }
+  }
+  // Nom exact d'abord (ex. la ville Rimouski avant un parc Rimouski), puis du
+  // plus pres au plus loin dans chaque groupe.
+  const qNorm=normTxt(q),qSansVille=qNorm.split(' ').filter(t=>!['montreal','laval','longueuil','quebec','canada'].includes(t)).join(' ');
+  return dedupe(res).map(r=>({...r,distKm:hav(ref,r),
+      exact:(normTxt(r.name)===qNorm||normTxt(r.name)===qSansVille)?0:1}))
+    .sort((a,b)=>a.exact-b.exact||a.distKm-b.distKm).slice(0,6);
 }
 function autocomplete(inputId,suggId,setter){
   const inp=$(inputId),box=$(suggId);let timer=null;
   inp.addEventListener('input',()=>{setter(null);clearTimeout(timer);const q=inp.value.trim();
     if(q.length<3){box.hidden=true;return}
     timer=setTimeout(async()=>{try{const res=await geocode(q);
-      box.innerHTML=res.map((r,i)=>'<button type="button" data-i="'+i+'">'+esc(r.name)+'<small>à '+fmtKm(r.distKm)+' · '+esc(r.address)+'</small></button>').join('');
-      box.hidden=!res.length;
+      box.innerHTML=res.length?res.map((r,i)=>'<button type="button" data-i="'+i+'">'+esc(r.name)+'<small>à '+fmtKm(r.distKm)+' · '+esc(r.address)+'</small></button>').join('')
+        :'<div class="aucun">Aucun résultat pour « '+esc(q)+' ».<small>Ce lieu n\'est peut-être pas encore dans OpenStreetMap. Essaie son adresse, ex. « 1231 rue Sainte-Catherine Ouest, Montréal ».</small></div>';
+      box.hidden=false;
       box.querySelectorAll('button').forEach(b=>b.onclick=()=>{const r=res[+b.dataset.i];setter(r);inp.value=r.name;box.hidden=true;});
     }catch(e){box.hidden=true}},350);});
   document.addEventListener('click',e=>{if(!box.contains(e.target)&&e.target!==inp)box.hidden=true});
