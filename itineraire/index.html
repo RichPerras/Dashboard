@@ -463,20 +463,29 @@ function rankOptions(plan,tri){
 }
 
 // ---------- interface ----------
-let origin=null,dest=null,tri='temps',lastPlan=null;
+let origin=null,dest=null,tri='temps',lastPlan=null,maPosition=null;
 const compteurs={personnes:1,autos:1,electriques:0};
 function majCompteurs(){$('nPersonnes').textContent=compteurs.personnes;$('nAutos').textContent=compteurs.autos;$('nElectriques').textContent=compteurs.electriques}
+// Point de reference pour classer les suggestions du plus pres au plus loin :
+// position reelle si connue, sinon depart choisi, sinon region de Montreal.
+function pointRef(){return maPosition||origin||{lat:45.5019,lon:-73.5674}}
+function trierParDistance(res,ref){return res.map(r=>({...r,distKm:hav(ref,r)})).sort((a,b)=>a.distKm-b.distKm)}
 async function geocode(q){
-  const u='https://nominatim.openstreetmap.org/search?format=jsonv2&limit=6&countrycodes=ca&viewbox=-79.9,62.0,-57.0,44.9&q='+encodeURIComponent(q);
+  const ref=pointRef();
+  // viewbox centre sur le point de reference (bounded=0 : biaise sans exclure,
+  // un lieu lointain comme Rimouski reste trouvable), puis tri par distance.
+  const vb=[ref.lon-0.8,ref.lat+0.55,ref.lon+0.8,ref.lat-0.55].map(v=>v.toFixed(4)).join(',');
+  const u='https://nominatim.openstreetmap.org/search?format=jsonv2&limit=12&countrycodes=ca&bounded=0&viewbox='+vb+'&q='+encodeURIComponent(q);
   const r=await fetch(u);const j=await r.json();
-  return j.map(x=>({name:x.name||x.display_name.split(',')[0],address:x.display_name,lat:+x.lat,lon:+x.lon}));
+  const res=j.map(x=>({name:x.name||x.display_name.split(',')[0],address:x.display_name,lat:+x.lat,lon:+x.lon}));
+  return trierParDistance(res,ref).slice(0,6);
 }
 function autocomplete(inputId,suggId,setter){
   const inp=$(inputId),box=$(suggId);let timer=null;
   inp.addEventListener('input',()=>{setter(null);clearTimeout(timer);const q=inp.value.trim();
     if(q.length<3){box.hidden=true;return}
     timer=setTimeout(async()=>{try{const res=await geocode(q);
-      box.innerHTML=res.map((r,i)=>'<button type="button" data-i="'+i+'">'+esc(r.name)+'<small>'+esc(r.address)+'</small></button>').join('');
+      box.innerHTML=res.map((r,i)=>'<button type="button" data-i="'+i+'">'+esc(r.name)+'<small>à '+fmtKm(r.distKm)+' · '+esc(r.address)+'</small></button>').join('');
       box.hidden=!res.length;
       box.querySelectorAll('button').forEach(b=>b.onclick=()=>{const r=res[+b.dataset.i];setter(r);inp.value=r.name;box.hidden=true;});
     }catch(e){box.hidden=true}},350);});
@@ -607,6 +616,7 @@ if(typeof document!=='undefined'&&$('go')){
     if(!navigator.geolocation){$('etat').textContent='Géolocalisation non offerte par ce navigateur.';return}
     $('etat').textContent='Localisation en cours…';
     navigator.geolocation.getCurrentPosition(async p=>{
+      maPosition={lat:p.coords.latitude,lon:p.coords.longitude};
       origin={name:'Ma position',address:'',lat:p.coords.latitude,lon:p.coords.longitude};
       $('dep').value='Ma position';$('etat').textContent='';
       try{const r=await fetch('https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat='+origin.lat+'&lon='+origin.lon);const j=await r.json();
@@ -623,8 +633,14 @@ if(typeof document!=='undefined'&&$('go')){
   const setTri=t=>{tri=t;$('triTemps').classList.toggle('on',t==='temps');$('triCout').classList.toggle('on',t==='cout');if(lastPlan)render(lastPlan)};
   $('triTemps').onclick=()=>setTri('temps');$('triCout').onclick=()=>setTri('cout');
   majCompteurs();renderRecents();
+  if(navigator.geolocation&&navigator.permissions&&navigator.permissions.query){
+    navigator.permissions.query({name:'geolocation'}).then(st=>{
+      if(st.state==='granted')navigator.geolocation.getCurrentPosition(
+        p=>{maPosition={lat:p.coords.latitude,lon:p.coords.longitude}},()=>{},{timeout:10000});
+    }).catch(()=>{});
+  }
 }
-globalThis.ITIN={computePlan,rankOptions,nearestStation,DATA};
+globalThis.ITIN={computePlan,rankOptions,nearestStation,trierParDistance,pointRef,DATA};
 </script>
 <script>
 function toggleTheme(pIsPipboy){
