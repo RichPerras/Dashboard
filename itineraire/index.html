@@ -333,9 +333,10 @@ body.pipboy .barre-ligne .remplissage{background-color:#1ff042;box-shadow:0 0 8p
     <label for="coutNom">Nom de la sortie</label>
     <input id="coutNom" type="text" autocomplete="off" placeholder="Ex. Spectacle au centre-ville">
     <p class="note" id="coutPontNote" hidden></p>
-    <div class="compteurs deux">
+    <div class="compteurs">
       <div class="compteur"><div class="lab">Personnes</div><div class="ctl"><button type="button" data-cc="personnes" data-d="-1" aria-label="Moins de personnes">−</button><b id="coutNPersonnes">2</b><button type="button" data-cc="personnes" data-d="1" aria-label="Plus de personnes">+</button></div></div>
       <div class="compteur"><div class="lab">Autos</div><div class="ctl"><button type="button" data-cc="autos" data-d="-1" aria-label="Moins d'autos">−</button><b id="coutNAutos">1</b><button type="button" data-cc="autos" data-d="1" aria-label="Plus d'autos">+</button></div></div>
+      <div class="compteur"><div class="lab">dont électriques</div><div class="ctl"><button type="button" data-cc="electriques" data-d="-1" aria-label="Moins d'autos électriques">−</button><b id="coutNElectriques">0</b><button type="button" data-cc="electriques" data-d="1" aria-label="Plus d'autos électriques">+</button></div></div>
     </div>
     <div id="coutPostes"></div>
     <div class="grille2">
@@ -348,6 +349,7 @@ body.pipboy .barre-ligne .remplissage{background-color:#1ff042;box-shadow:0 0 8p
       <div><b class="total-gros" id="coutTotal">0,00 $</b><span>total de la sortie</span></div>
       <div><b class="total-gros" id="coutParPersonne">0,00 $</b><span>par personne</span></div>
     </div>
+    <p class="note" id="coutResumeGroupe"></p>
     <p class="note" id="coutBudgetEcart" hidden></p>
     <div id="coutBarres"></div>
   </section>
@@ -766,7 +768,7 @@ function resumeHtml(o){
 function pontInfo(plan){
   const{ranked}=rankOptions(plan,tri);
   const o=ranked[0]||plan.car,opts=plan.opts;
-  const info={kind:o.kind,nom:dest?dest.name:'',personnes:opts.personnes,autos:opts.autos,
+  const info={kind:o.kind,nom:dest?dest.name:'',personnes:opts.personnes,autos:opts.autos,electriques:opts.electriques||0,
     transport:{montant:0,mode:'personne'},stationnement:{montant:0,mode:'auto'},
     essence:{montant:0,mode:'auto'},note:''};
   if(o.kind==='transit'||o.kind==='marche'){
@@ -866,7 +868,7 @@ if(typeof document!=='undefined'&&$('go')){
     }).catch(()=>{});
   }
 }
-globalThis.ITIN={computePlan,rankOptions,nearestStation,trierParDistance,pointRef,DATA,pontInfo};
+globalThis.ITIN={computePlan,rankOptions,nearestStation,trierParDistance,pointRef,DATA,pontInfo,compteurs};
 </script>
 <script>
 "use strict";
@@ -913,20 +915,28 @@ function calculerSortie(etat){
    Transport en $ par personne (titre/billet aller-retour), stationnement et
    essence en $ par auto. */
 const fmtDuree=m=>{m=Math.round(m);return m<60?m+' min':Math.floor(m/60)+' h '+String(m%60).padStart(2,'0')};
+const COUT_GAS=12.40,COUT_ELEC=2.56; /* $/100 km, memes tarifs que l'itineraire */
+function energieParAuto(o,opts){
+  const autos=Math.max(1,(opts&&opts.autos)||1);
+  const elec=Math.min(autos,Math.max(0,(opts&&opts.electriques)||0));
+  if(o.drive&&isFinite(o.drive.km))
+    return arrondi(o.drive.km*2/100*((autos-elec)*COUT_GAS+elec*COUT_ELEC)/autos);
+  return arrondi((o.energy||0)/autos);
+}
 function postesDepuisOption(o,opts){
   const personnes=Math.max(1,(opts&&opts.personnes)||1),autos=Math.max(1,(opts&&opts.autos)||1);
   const r={transport:{montant:0,mode:'personne'},stationnement:{montant:0,mode:'auto'},
     essence:{montant:0,mode:'auto'},note:''};
   if(o.kind==='transit'||o.kind==='marche'){
     r.transport.montant=arrondi(o.fare[1]);
-    r.essence.montant=arrondi((o.energy||0)/autos);
+    r.essence.montant=energieParAuto(o,opts);
     if(o.kind==='transit'&&o.mand){r.stationnement.montant=arrondi(o.mand);
       r.note='Option liée : '+o.fare[2]+' aller-retour par personne, stationnement payant obligatoire par auto et énergie auto aller-retour par auto.';}
     else if(o.kind==='transit'&&o.opt){r.note='Option liée : '+o.fare[2]+' aller-retour par personne et énergie auto par auto. Stationnement mis à 0 $ (gratuit premier arrivé; réservé ≈ '+fmtC(o.opt)+' par auto si tu préfères le garantir).';}
     else r.note='Option liée : '+o.fare[2]+' aller-retour par personne; aucun stationnement payant pour cette option'+(r.essence.montant>0?', énergie auto aller-retour par auto':'')+'.';
   }else if(o.kind==='auto'){
     r.stationnement.montant=arrondi(o.nearPark?o.nearPark.price:0);
-    r.essence.montant=arrondi((o.energy||0)/autos);
+    r.essence.montant=energieParAuto(o,opts);
     r.note='Option liée (auto seulement) : stationnement à destination par auto et énergie aller-retour par auto. Aucun titre de transport, pour ne pas compter double.';
   }else{ /* train / autobus interurbain */
     r.transport.montant=arrondi(2*o.oneWay/personnes);
@@ -936,13 +946,14 @@ function postesDepuisOption(o,opts){
 }
 function libelleOptionLien(o,opts){
   const p=postesDepuisOption(o,opts);
+  const motEnergie=(opts&&opts.electriques)>0?'essence/recharge':'essence';
   const prix=o.kind==='auto'
-    ?'stationnement '+fmtC(p.stationnement.montant)+'/auto · essence '+fmtC(p.essence.montant)+'/auto'
+    ?'stationnement '+fmtC(p.stationnement.montant)+'/auto · '+motEnergie+' '+fmtC(p.essence.montant)+'/auto'
     :'titre aller-retour '+fmtC(p.transport.montant)+'/personne · stationnement '+fmtC(p.stationnement.montant)+'/auto'
-      +(p.essence.montant>0?' · essence '+fmtC(p.essence.montant)+'/auto':'');
+      +(p.essence.montant>0?' · '+motEnergie+' '+fmtC(p.essence.montant)+'/auto':'');
   return o.title+' — '+fmtDuree(o.totalMin)+' · '+prix;
 }
-globalThis.COUT_SORTIE={calculerSortie,POSTES,TAXES,postesDepuisOption,libelleOptionLien};
+globalThis.COUT_SORTIE={calculerSortie,POSTES,TAXES,postesDepuisOption,libelleOptionLien,energieParAuto};
 if(typeof document==='undefined'||!$c('vueCout'))return;
 
 /* --- navigation menu / outils (hash #menu, #itineraire, #cout) --- */
@@ -952,7 +963,7 @@ function montrer(vue){
   for(const k in VUES)$c(VUES[k]).hidden=k!==vue;
   $c('barreNav').hidden=vue==='menu';
   $c('barreNav').querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.vue===vue));
-  if(vue==='cout'&&typeof rendreLienTrajets==='function')rendreLienTrajets();
+  if(vue==='cout'){if(typeof rendreLienTrajets==='function')rendreLienTrajets();try{synchroniserDepuisItineraire()}catch(e){}}
   window.scrollTo(0,0);
 }
 function allerA(vue){
@@ -963,7 +974,29 @@ window.addEventListener('hashchange',()=>montrer(location.hash.slice(1)));
 montrer(location.hash.slice(1));
 
 /* --- état du calculateur --- */
-const etat={personnes:2,autos:1,postes:{}};
+const etat={personnes:2,autos:1,electriques:0,postes:{}};
+let elecPartageConnu=(globalThis.ITIN&&ITIN.compteurs)?ITIN.compteurs.electriques||0:0;
+etat.electriques=Math.min(etat.autos,elecPartageConnu);
+let calculateurPret=false;
+function pousserElectriquesPartage(){
+  elecPartageConnu=etat.electriques;
+  if(globalThis.ITIN&&ITIN.compteurs){
+    ITIN.compteurs.electriques=etat.electriques;
+    if(ITIN.compteurs.autos<etat.electriques)ITIN.compteurs.autos=etat.electriques;
+    const ne=document.getElementById('nElectriques');if(ne)ne.textContent=ITIN.compteurs.electriques;
+    const na=document.getElementById('nAutos');if(na)na.textContent=ITIN.compteurs.autos;
+  }
+}
+function synchroniserDepuisItineraire(){
+  if(!calculateurPret||!globalThis.ITIN||!ITIN.compteurs)return;
+  const v=ITIN.compteurs.electriques||0;
+  if(v===elecPartageConnu)return;
+  etat.electriques=v;
+  if(etat.autos<etat.electriques)etat.autos=etat.electriques;
+  elecPartageConnu=v;
+  if(lienOptions.length)rafraichirOptionsLien();
+  recalculer();
+}
 POSTES.forEach(d=>etat.postes[d.id]={montant:'',mode:d.mode,taxable:d.taxable});
 $c('coutPostes').innerHTML=POSTES.map(d=>
  '<div class="poste" data-poste="'+d.id+'">'
@@ -980,13 +1013,17 @@ function lireEtat(){
     p.mode=el.querySelector('select').value;
     p.taxable=el.querySelector('input[type=checkbox]').checked;
   });
-  return{personnes:etat.personnes,autos:etat.autos,
+  return{personnes:etat.personnes,autos:etat.autos,electriques:etat.electriques,
     pourboirePct:$c('coutPourboire').value,budget:$c('coutBudget').value,
     postes:JSON.parse(JSON.stringify(etat.postes))};
 }
 function recalculer(){
   $c('coutNPersonnes').textContent=etat.personnes;
   $c('coutNAutos').textContent=etat.autos;
+  $c('coutNElectriques').textContent=etat.electriques;
+  $c('coutResumeGroupe').textContent=etat.personnes+(etat.personnes>1?' personnes':' personne')
+    +' · '+etat.autos+(etat.autos>1?' autos':' auto')
+    +(etat.electriques>0?' (dont '+etat.electriques+' électrique'+(etat.electriques>1?'s':'')+')':'');
   const r=calculerSortie(lireEtat());
   document.querySelectorAll('#coutPostes .poste').forEach(el=>{
     const l=r.lignes.find(x=>x.id===el.dataset.poste);
@@ -1012,7 +1049,10 @@ function recalculer(){
 document.querySelectorAll('[data-cc]').forEach(b=>b.onclick=()=>{
   const d=+b.dataset.d;
   if(b.dataset.cc==='personnes')etat.personnes=Math.min(20,Math.max(1,etat.personnes+d));
-  else etat.autos=Math.min(10,Math.max(1,etat.autos+d));
+  else if(b.dataset.cc==='autos')etat.autos=Math.min(10,Math.max(1,etat.autos+d));
+  etat.electriques=Math.min(etat.autos,Math.max(0,etat.electriques+(b.dataset.cc==='electriques'?d:0)));
+  pousserElectriquesPartage();
+  if(lienOptions.length)rafraichirOptionsLien();
   recalculer();
 });
 ['coutPourboire','coutBudget'].forEach(id=>$c(id).addEventListener('input',recalculer));
@@ -1028,7 +1068,7 @@ function rendreEstimations(){
   box.innerHTML=liste.length?liste.map((e,i)=>{
     const r=calculerSortie(e.etat);
     return '<div class="estime"><div class="infos">'+escC(e.nom)
-      +'<small>'+fmtC(r.total)+' au total · '+fmtC(r.parPersonne)+' par personne · '+e.etat.personnes+' pers.</small></div>'
+      +'<small>'+fmtC(r.total)+' au total · '+fmtC(r.parPersonne)+' par personne · '+e.etat.personnes+' pers. · '+(e.etat.autos||1)+' auto'+((e.etat.autos||1)>1?'s':'')+((e.etat.electriques||0)>0?' (dont '+e.etat.electriques+' électrique'+(e.etat.electriques>1?'s':'')+')':'')+'</small></div>'
       +'<button type="button" class="act" data-rouvrir="'+i+'">Rouvrir</button>'
       +'<button type="button" class="act" data-supprimer="'+i+'" aria-label="Supprimer cette estimation">✕</button></div>';
   }).join(''):'<p class="note">Aucune estimation enregistrée pour le moment.</p>';
@@ -1043,6 +1083,8 @@ function appliquerEstimation(e){
   $c('coutNom').value=e.nom||'';
   etat.personnes=Math.min(20,Math.max(1,e.etat.personnes||2));
   etat.autos=Math.min(10,Math.max(1,e.etat.autos||1));
+  etat.electriques=Math.min(etat.autos,Math.max(0,e.etat.electriques||0));
+  pousserElectriquesPartage();
   $c('coutPourboire').value=e.etat.pourboirePct===''||e.etat.pourboirePct==null?15:e.etat.pourboirePct;
   $c('coutBudget').value=e.etat.budget||'';
   POSTES.forEach(d=>{
@@ -1077,6 +1119,8 @@ window.appliquerPont=function(info){
   if(info.nom)$c('coutNom').value=info.nom;
   etat.personnes=Math.min(20,Math.max(1,info.personnes||2));
   etat.autos=Math.min(10,Math.max(1,info.autos||1));
+  etat.electriques=Math.min(etat.autos,Math.max(0,info.electriques||0));
+  pousserElectriquesPartage();
   poserPoste('transport',info.transport);
   poserPoste('stationnement',info.stationnement);
   poserPoste('essence',info.essence);
@@ -1101,7 +1145,7 @@ function rendreLienTrajets(){
 }
 function appliquerOptionLien(i){
   const o=lienOptions[i];if(!o||!lienTrajetChoisi)return;
-  const p=postesDepuisOption(o,{personnes:etat.personnes,autos:etat.autos});
+  const p=postesDepuisOption(o,{personnes:etat.personnes,autos:etat.autos,electriques:etat.electriques});
   if(lienTrajetChoisi.d.name)$c('coutNom').value=lienTrajetChoisi.d.name;
   poserPoste('transport',p.transport);
   poserPoste('stationnement',p.stationnement);
@@ -1120,11 +1164,11 @@ async function choisirTrajetLien(){
   note.textContent='Calcul des options de transport…';note.hidden=false;
   try{
     const plan=await globalThis.ITIN.computePlan(lienTrajetChoisi.o,lienTrajetChoisi.d,
-      {personnes:etat.personnes,autos:etat.autos,electriques:0});
+      {personnes:etat.personnes,autos:etat.autos,electriques:etat.electriques});
     lienOptions=[...plan.options,...plan.inter,plan.car]
       .sort((a,b)=>a.totalMin-b.totalMin);
     $c('lienOption').innerHTML=lienOptions.map((o,i)=>
-      '<option value="'+i+'">'+escC(libelleOptionLien(o,{personnes:etat.personnes,autos:etat.autos}))+'</option>').join('');
+      '<option value="'+i+'">'+escC(libelleOptionLien(o,{personnes:etat.personnes,autos:etat.autos,electriques:etat.electriques}))+'</option>').join('');
     $c('lienOptionsBloc').hidden=false;
     $c('lienOption').value='0';
     appliquerOptionLien(0); /* la plus rapide, d'emblée */
@@ -1135,11 +1179,20 @@ async function choisirTrajetLien(){
   }
   sel.disabled=false;$c('lienOption').disabled=false;
 }
+function rafraichirOptionsLien(){
+  if(!lienOptions.length)return;
+  const sel=$c('lienOption'),choisi=sel.value;
+  sel.innerHTML=lienOptions.map((o,i)=>
+    '<option value="'+i+'">'+escC(libelleOptionLien(o,{personnes:etat.personnes,autos:etat.autos,electriques:etat.electriques}))+'</option>').join('');
+  sel.value=choisi;
+  const o=lienOptions[+choisi];
+  if(o)poserPoste('essence',postesDepuisOption(o,{personnes:etat.personnes,autos:etat.autos,electriques:etat.electriques}).essence);
+}
 $c('lienTrajet').addEventListener('change',choisirTrajetLien);
 $c('lienOption').addEventListener('change',e=>appliquerOptionLien(+e.target.value));
 $c('lienNouveau').onclick=()=>allerA('itineraire');
 rendreLienTrajets();
-recalculer();rendreEstimations();
+recalculer();rendreEstimations();calculateurPret=true;
 })();
 </script>
 <script>
