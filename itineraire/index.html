@@ -224,6 +224,9 @@ body.pipboy button.retour-menu{background-color:var(--button-bg);color:var(--tex
 .poste input[type=number]:focus,.champ-num:focus{border-color:var(--title-color)}
 .poste .options{grid-column:1/-1;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
 .poste select{background-color:var(--input-bg);color:var(--text-color);border:1px solid var(--border-color);border-radius:4px;font-family:var(--font-family);font-size:.9rem;min-height:40px;padding:4px;max-width:100%}
+select.lien-select{width:100%;max-width:100%;background-color:var(--input-bg);color:var(--text-color);border:1px solid var(--border-color);border-radius:4px;font-family:var(--font-family);font-size:1rem;min-height:48px;padding:8px}
+select.lien-select:focus{border-color:var(--title-color)}
+.lien-titre{margin:0 0 6px;font-size:1rem}
 .poste label.tax{display:flex;align-items:center;gap:6px;margin:0;font-size:.88rem;color:var(--text-color);font-weight:400;min-height:40px}
 .poste label.tax input{width:20px;height:20px;accent-color:var(--title-color)}
 .poste .ligne-total{margin-left:auto;font-weight:700;color:var(--title-color);white-space:nowrap}
@@ -314,6 +317,18 @@ body.pipboy .barre-ligne .remplissage{background-color:#1ff042;box-shadow:0 0 8p
 <section id="vueCout" hidden>
   <h1>💸 Coût d'une sortie</h1>
   <p class="sous">Montants avant taxes; coche « taxable » pour ajouter TPS/TVQ (14,975 %). Pourboire calculé sur le repas avant taxes, sans taxes dessus. Tout reste dans ton navigateur.</p>
+  <section class="carte" aria-label="Lier un itinéraire">
+    <h3 class="lien-titre">🔗 Lier un itinéraire</h3>
+    <p class="note" style="margin-top:0">Choisis un de tes trajets récents : l'option de transport la plus rapide est appliquée d'emblée (Transport, Stationnement, Essence et nom de la sortie), change d'option pour mettre à jour, tout reste modifiable à la main.</p>
+    <label for="lienTrajet">Trajet récent</label>
+    <select id="lienTrajet" class="lien-select"><option value="">— Choisir un trajet récent —</option></select>
+    <div id="lienOptionsBloc" hidden>
+      <label for="lienOption">Option de transport</label>
+      <select id="lienOption" class="lien-select"></select>
+    </div>
+    <p class="note" id="lienNote" role="status" hidden></p>
+    <button type="button" class="act" id="lienNouveau" style="margin-top:10px">Calculer un nouvel itinéraire</button>
+  </section>
   <section class="carte" aria-label="Paramètres de la sortie">
     <label for="coutNom">Nom de la sortie</label>
     <input id="coutNom" type="text" autocomplete="off" placeholder="Ex. Spectacle au centre-ville">
@@ -756,10 +771,11 @@ function pontInfo(plan){
     essence:{montant:0,mode:'auto'},note:''};
   if(o.kind==='transit'||o.kind==='marche'){
     info.transport.montant=o.fare[1];
+    info.essence.montant=Math.round((o.energy||0)/Math.max(1,opts.autos)*100)/100;
     if(o.kind==='transit'&&o.mand){info.stationnement.montant=o.mand;
-      info.note='Repris de l\'itinéraire : '+o.fare[2]+' aller-retour par personne et stationnement payant obligatoire à '+ST[o.boarding][0]+', par auto. Énergie auto non reprise : ajoute-la au poste Essence si tu veux.';}
-    else if(o.kind==='transit'&&o.opt){info.note='Repris de l\'itinéraire : '+o.fare[2]+' aller-retour par personne. Stationnement à '+ST[o.boarding][0]+' mis à 0 $ (gratuit premier arrivé; réservé ≈ '+fmt$(o.opt)+' par auto si tu préfères le garantir). Énergie auto non reprise.';}
-    else info.note='Repris de l\'itinéraire : '+o.fare[2]+' aller-retour par personne; aucun stationnement payant pour cette option.';
+      info.note='Repris de l\'itinéraire : '+o.fare[2]+' aller-retour par personne et stationnement payant obligatoire à '+ST[o.boarding][0]+', par auto, et énergie auto aller-retour par auto au poste Essence.';}
+    else if(o.kind==='transit'&&o.opt){info.note='Repris de l\'itinéraire : '+o.fare[2]+' aller-retour par personne. Stationnement à '+ST[o.boarding][0]+' mis à 0 $ (gratuit premier arrivé; réservé ≈ '+fmt$(o.opt)+' par auto si tu préfères le garantir). Énergie auto aller-retour par auto au poste Essence.';}
+    else info.note='Repris de l\'itinéraire : '+o.fare[2]+' aller-retour par personne; aucun stationnement payant pour cette option'+(info.essence.montant>0?', énergie auto aller-retour par auto au poste Essence':'')+'.';
   }else if(o.kind==='auto'){
     info.stationnement.montant=o.nearPark?o.nearPark.price:0;
     info.essence.montant=Math.round(o.energy/Math.max(1,opts.autos)*100)/100;
@@ -892,7 +908,41 @@ function calculerSortie(etat){
   return{lignes,total,parPersonne,budget,
     ecartBudget:budget===null?null:arrondi(budget-parPersonne)};
 }
-globalThis.COUT_SORTIE={calculerSortie,POSTES,TAXES};
+/* Liaison itinéraire -> postes du calculateur (fonctions pures, testables).
+   Option = objet du plan (transit, marche, train, bus-inter, auto).
+   Transport en $ par personne (titre/billet aller-retour), stationnement et
+   essence en $ par auto. */
+const fmtDuree=m=>{m=Math.round(m);return m<60?m+' min':Math.floor(m/60)+' h '+String(m%60).padStart(2,'0')};
+function postesDepuisOption(o,opts){
+  const personnes=Math.max(1,(opts&&opts.personnes)||1),autos=Math.max(1,(opts&&opts.autos)||1);
+  const r={transport:{montant:0,mode:'personne'},stationnement:{montant:0,mode:'auto'},
+    essence:{montant:0,mode:'auto'},note:''};
+  if(o.kind==='transit'||o.kind==='marche'){
+    r.transport.montant=arrondi(o.fare[1]);
+    r.essence.montant=arrondi((o.energy||0)/autos);
+    if(o.kind==='transit'&&o.mand){r.stationnement.montant=arrondi(o.mand);
+      r.note='Option liée : '+o.fare[2]+' aller-retour par personne, stationnement payant obligatoire par auto et énergie auto aller-retour par auto.';}
+    else if(o.kind==='transit'&&o.opt){r.note='Option liée : '+o.fare[2]+' aller-retour par personne et énergie auto par auto. Stationnement mis à 0 $ (gratuit premier arrivé; réservé ≈ '+fmtC(o.opt)+' par auto si tu préfères le garantir).';}
+    else r.note='Option liée : '+o.fare[2]+' aller-retour par personne; aucun stationnement payant pour cette option'+(r.essence.montant>0?', énergie auto aller-retour par auto':'')+'.';
+  }else if(o.kind==='auto'){
+    r.stationnement.montant=arrondi(o.nearPark?o.nearPark.price:0);
+    r.essence.montant=arrondi((o.energy||0)/autos);
+    r.note='Option liée (auto seulement) : stationnement à destination par auto et énergie aller-retour par auto. Aucun titre de transport, pour ne pas compter double.';
+  }else{ /* train / autobus interurbain */
+    r.transport.montant=arrondi(2*o.oneWay/personnes);
+    r.note='Option liée ('+o.title+') : billet aller-retour estimé par personne au poste Transport. Accès aux gares/terminus, stationnement et essence non repris.';
+  }
+  return r;
+}
+function libelleOptionLien(o,opts){
+  const p=postesDepuisOption(o,opts);
+  const prix=o.kind==='auto'
+    ?'stationnement '+fmtC(p.stationnement.montant)+'/auto · essence '+fmtC(p.essence.montant)+'/auto'
+    :'titre aller-retour '+fmtC(p.transport.montant)+'/personne · stationnement '+fmtC(p.stationnement.montant)+'/auto'
+      +(p.essence.montant>0?' · essence '+fmtC(p.essence.montant)+'/auto':'');
+  return o.title+' — '+fmtDuree(o.totalMin)+' · '+prix;
+}
+globalThis.COUT_SORTIE={calculerSortie,POSTES,TAXES,postesDepuisOption,libelleOptionLien};
 if(typeof document==='undefined'||!$c('vueCout'))return;
 
 /* --- navigation menu / outils (hash #menu, #itineraire, #cout) --- */
@@ -902,6 +952,7 @@ function montrer(vue){
   for(const k in VUES)$c(VUES[k]).hidden=k!==vue;
   $c('barreNav').hidden=vue==='menu';
   $c('barreNav').querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.vue===vue));
+  if(vue==='cout'&&typeof rendreLienTrajets==='function')rendreLienTrajets();
   window.scrollTo(0,0);
 }
 function allerA(vue){
@@ -1015,24 +1066,79 @@ $c('coutEnregistrer').onclick=()=>{
 };
 
 /* --- pont itinéraire → calculateur (appelé par le bouton des résultats) --- */
+function poserPoste(id,val){
+  const el=document.querySelector('#coutPostes .poste[data-poste="'+id+'"]');
+  el.querySelector('input[type=number]').value=val.montant>0?val.montant:'';
+  el.querySelector('select').value=val.mode;
+  el.querySelector('input[type=checkbox]').checked=false;
+}
 window.appliquerPont=function(info){
   if(!info)return;
   if(info.nom)$c('coutNom').value=info.nom;
   etat.personnes=Math.min(20,Math.max(1,info.personnes||2));
   etat.autos=Math.min(10,Math.max(1,info.autos||1));
-  const poser=(id,val)=>{
-    const el=document.querySelector('#coutPostes .poste[data-poste="'+id+'"]');
-    el.querySelector('input[type=number]').value=val.montant>0?val.montant:'';
-    el.querySelector('select').value=val.mode;
-    el.querySelector('input[type=checkbox]').checked=false;
-  };
-  poser('transport',info.transport);
-  poser('stationnement',info.stationnement);
-  poser('essence',info.essence);
+  poserPoste('transport',info.transport);
+  poserPoste('stationnement',info.stationnement);
+  poserPoste('essence',info.essence);
   const note=$c('coutPontNote');
   note.textContent=info.note||'';note.hidden=!info.note;
   recalculer();allerA('cout');
 };
+/* --- liaison : trajets récents (localStorage du visiteur) -> options --- */
+let lienOptions=[],lienTrajetChoisi=null;
+function trajetsRecentsLien(){
+  try{const r=JSON.parse(localStorage.getItem('itin-recents')||'[]');
+    return Array.isArray(r)?r.filter(x=>x&&x.o&&x.d&&x.o.name&&x.d.name
+      &&isFinite(x.o.lat)&&isFinite(x.o.lon)&&isFinite(x.d.lat)&&isFinite(x.d.lon)):[];
+  }catch(e){return[]}
+}
+function rendreLienTrajets(){
+  const sel=$c('lienTrajet');if(!sel)return;
+  const actuel=sel.value,recents=trajetsRecentsLien();
+  sel.innerHTML='<option value="">'+(recents.length?'— Choisir un trajet récent —':'— Aucun trajet récent pour le moment —')+'</option>'
+    +recents.map((x,i)=>'<option value="'+i+'">'+escC(x.o.name)+' → '+escC(x.d.name)+'</option>').join('');
+  if(actuel!==''&&recents[+actuel])sel.value=actuel;
+}
+function appliquerOptionLien(i){
+  const o=lienOptions[i];if(!o||!lienTrajetChoisi)return;
+  const p=postesDepuisOption(o,{personnes:etat.personnes,autos:etat.autos});
+  if(lienTrajetChoisi.d.name)$c('coutNom').value=lienTrajetChoisi.d.name;
+  poserPoste('transport',p.transport);
+  poserPoste('stationnement',p.stationnement);
+  poserPoste('essence',p.essence);
+  const note=$c('lienNote');note.textContent=p.note;note.hidden=!p.note;
+  $c('coutPontNote').hidden=true;
+  recalculer();
+}
+async function choisirTrajetLien(){
+  const sel=$c('lienTrajet'),note=$c('lienNote');
+  if(sel.value===''){lienOptions=[];lienTrajetChoisi=null;
+    $c('lienOptionsBloc').hidden=true;note.hidden=true;return}
+  lienTrajetChoisi=trajetsRecentsLien()[+sel.value];
+  if(!lienTrajetChoisi)return;
+  sel.disabled=true;$c('lienOption').disabled=true;
+  note.textContent='Calcul des options de transport…';note.hidden=false;
+  try{
+    const plan=await globalThis.ITIN.computePlan(lienTrajetChoisi.o,lienTrajetChoisi.d,
+      {personnes:etat.personnes,autos:etat.autos,electriques:0});
+    lienOptions=[...plan.options,...plan.inter,plan.car]
+      .sort((a,b)=>a.totalMin-b.totalMin);
+    $c('lienOption').innerHTML=lienOptions.map((o,i)=>
+      '<option value="'+i+'">'+escC(libelleOptionLien(o,{personnes:etat.personnes,autos:etat.autos}))+'</option>').join('');
+    $c('lienOptionsBloc').hidden=false;
+    $c('lienOption').value='0';
+    appliquerOptionLien(0); /* la plus rapide, d'emblée */
+  }catch(e){
+    lienOptions=[];$c('lienOptionsBloc').hidden=true;
+    note.textContent='Le calcul des options a échoué (service de cartes injoignable?). Réessaie dans un moment.';
+    note.hidden=false;
+  }
+  sel.disabled=false;$c('lienOption').disabled=false;
+}
+$c('lienTrajet').addEventListener('change',choisirTrajetLien);
+$c('lienOption').addEventListener('change',e=>appliquerOptionLien(+e.target.value));
+$c('lienNouveau').onclick=()=>allerA('itineraire');
+rendreLienTrajets();
 recalculer();rendreEstimations();
 })();
 </script>
