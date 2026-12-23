@@ -430,7 +430,15 @@ function rideSteps(edges){
   }
   return steps;
 }
-function nearestStation(pt){let best=null,bd=1e9;for(const id in ST){const d=hav(pt,stPt(id));if(d<bd){bd=d;best=id}}return{id:best,km:bd,walkKm:bd*1.25,walkMin:bd*1.25/5*60}}
+// Le fleuve entre Longueuil et l'ile Sainte-Helene ne se traverse pas a pied :
+// une destination cote ile (lon < -73.528, ex. La Ronde) n'est pas a distance de
+// marche de Longueuil malgre la proximite a vol d'oiseau, et inversement.
+function stationBarriere(id,pt){
+  if(id==='longueuil-universite-de-sherbrooke')return pt.lon<-73.528&&hav(pt,stPt('jean-drapeau'))<3;
+  if(id==='jean-drapeau')return pt.lon>=-73.528&&hav(pt,stPt('longueuil-universite-de-sherbrooke'))<3;
+  return false;
+}
+function nearestStation(pt){let best=null,bd=1e9;for(const id in ST){if(stationBarriere(id,pt))continue;const d=hav(pt,stPt(id));if(d<bd){bd=d;best=id}}return{id:best,km:bd,walkKm:bd*1.25,walkMin:bd*1.25/5*60}}
 function busFinal(alightId,dest,walkMinutes){
   const a=stPt(alightId);let best=null;
   for(const[route,rname,head,ids,dur] of BUS.routes){
@@ -504,6 +512,14 @@ async function computePlan(origin,dest,opts){
     :{kind:nearDest.walkKm<=0.6?'station':nearDest.walkKm<=2?'proche':'loin',station:ST[nearDest.id][0],km:nearDest.km,walkKm:nearDest.walkKm,walkMin:nearDest.walkMin};
   // candidats stationnements : 8 plus proches à vol d'oiseau + destination (auto)
   const cand=PARKINGS.map(p=>({p,d:hav(origin,stPt(p[0]))})).sort((a,b)=>a.d-b.d).slice(0,8);
+  // + les stationnements situes sur une ligne qui dessert la station la plus
+  // proche de la destination (ex. Longueuil, terminus de la jaune pour
+  // Jean-Drapeau / La Ronde) : ils ne doivent pas etre ecartes par le tri
+  // par distance au depart.
+  if(nearDest.walkKm<=10){
+    const lignesDest=new Set(LINES.filter(l=>l.stops.includes(nearDest.id)).flatMap(l=>l.stops));
+    for(const p of PARKINGS)if(lignesDest.has(p[0])&&!cand.some(c=>c.p[0]===p[0]))cand.push({p,d:hav(origin,stPt(p[0]))});
+  }
   const drives=await osrmTable(origin,[...cand.map(c=>stPt(c.p[0])),dest]);
   const driveDest=drives[drives.length-1];
   const parkDest=await destParkings(dest);
@@ -515,8 +531,8 @@ async function computePlan(origin,dest,opts){
       const[stationId,area,free,total,mand,opt]=c.p;const drv=drives[i];
       const dij=dijkstra(stationId);
       let best=null;
-      for(const id in ST){const wk=walkKm(stPt(id),dest);if(wk>6)continue;
-        const pth=pathTo(dij,stationId,id);if(!pth)continue;
+      for(const id in ST){if(id===stationId||stationBarriere(id,dest))continue;const wk=walkKm(stPt(id),dest);if(wk>6)continue;
+        const pth=pathTo(dij,stationId,id);if(!pth||!pth.edges.length)continue;
         const wm=wk/5*60;let fin=wm,bus=null,note=null;
         if(wk>1){bus=busFinal(id,dest,wm);if(bus)fin=bus.total;
           else note='Destination à '+fmtKm(wk)+' à pied de la station '+ST[id][0]+' et aucun autobus STM répertorié ne bat la marche sur ce bout (STL, exo et RTL non couverts en détail).';}
@@ -538,7 +554,7 @@ async function computePlan(origin,dest,opts){
     // marche + transport si départ près d'une station
     if(nearOrig.walkKm<=2.5){
       const dij=dijkstra(nearOrig.id);let best=null;
-      for(const id in ST){const wk=walkKm(stPt(id),dest);if(wk>6)continue;const pth=pathTo(dij,nearOrig.id,id);if(!pth)continue;
+      for(const id in ST){if(id===nearOrig.id||stationBarriere(id,dest))continue;const wk=walkKm(stPt(id),dest);if(wk>6)continue;const pth=pathTo(dij,nearOrig.id,id);if(!pth||!pth.edges.length)continue;
         const wm=wk/5*60;let fin=wm,bus=null,note=null;
         if(wk>1){bus=busFinal(id,dest,wm);if(bus)fin=bus.total;else note='Destination à '+fmtKm(wk)+' à pied de la station '+ST[id][0]+' et aucun autobus STM répertorié ne bat la marche sur ce bout (STL, exo et RTL non couverts en détail).';}
         const totalMin=nearOrig.walkMin+3+pth.minutes+fin;
