@@ -453,7 +453,25 @@ async function osrmTable(origin,pts){
   }catch(e){}
   return pts.map(p=>{const km=hav(origin,p)*1.3;return{km,min:km/65*60*driveFactor(km),estimated:true}});
 }
+// Centres commerciaux de banlieue au stationnement général gratuit vérifié
+// (sources officielles consultées 2026-12-23 : mailchamplain.ca, quartierdix30.com,
+// shops.cadillacfairview.com, tourisme Laval, Bonjour Québec). L'estimation générique
+// par distance au centre-ville ne doit pas leur inventer un prix. Note Mail Champlain :
+// seules ~200 places réservées aux abonnements navetteurs REM sont payantes.
+const STATIONNEMENT_GRATUIT=[
+  {nom:'Mail Champlain',lat:45.4655,lon:-73.4775},
+  {nom:'Galeries d\'Anjou',lat:45.5950,lon:-73.5650},
+  {nom:'CF Carrefour Laval',lat:45.5640,lon:-73.7440},
+  {nom:'Quartier DIX30',lat:45.4450,lon:-73.4350},
+  {nom:'CF Fairview Pointe-Claire',lat:45.4610,lon:-73.8250},
+  {nom:'Promenades St-Bruno',lat:45.5053,lon:-73.3783}
+];
+function lieuStationnementGratuit(dest){
+  const n=normTxt(dest.name||'');
+  return STATIONNEMENT_GRATUIT.find(l=>n.includes(normTxt(l.nom).replace(/^cf /,''))||hav(dest,l)<=0.9)||null;
+}
 async function destParkings(dest){
+  const gratuit=lieuStationnementGratuit(dest);
   const d=0.02,view=[dest.lon-d,dest.lat+d,dest.lon+d,dest.lat-d].join(',');
   try{
     const qs=['stationnement','parking'];let j=[];
@@ -465,15 +483,16 @@ async function destParkings(dest){
       const centre=hav(dest,{lat:45.5017,lon:-73.5673});
       let price=centre<2.5?25:centre<6?15:centre<12?7:0;
       const fee=x.extratags&&x.extratags.fee;
-      if(fee==='no')price=0;
+      if(fee==='no'||gratuit)price=0;
       const kind=x.extratags&&(x.extratags.parking==='underground'?'souterrain':x.extratags.parking==='multi-storey'?'étagé':'extérieur');
-      out.push({name:(x.name||(x.extratags&&x.extratags.operator?'Stationnement '+x.extratags.operator:'Stationnement')),lat:p.lat,lon:p.lon,walkKm:wk,walkMin:wk/5*60,price,fee:fee==='no'?'gratuit':fee==='yes'?'payant':null,kind});
+      out.push({name:(x.name||(x.extratags&&x.extratags.operator?'Stationnement '+x.extratags.operator:'Stationnement')),lat:p.lat,lon:p.lon,walkKm:wk,walkMin:wk/5*60,price,fee:(fee==='no'||gratuit)?'gratuit':fee==='yes'?'payant':null,kind});
     }
     out.sort((a,b)=>a.walkKm-b.walkKm);
     const seen=new Set(),res=[];
     for(const p of out){const k=p.name+'|'+p.lat.toFixed(3);if(seen.has(k))continue;seen.add(k);res.push(p);if(res.length>=5)break}
+    if(gratuit&&!res.length)res.push({name:'Stationnement '+gratuit.nom,lat:dest.lat,lon:dest.lon,walkKm:0.1,walkMin:1.2,price:0,fee:'gratuit',kind:'extérieur'});
     return res;
-  }catch(e){return[]}
+  }catch(e){return gratuit?[{name:'Stationnement '+gratuit.nom,lat:dest.lat,lon:dest.lon,walkKm:0.1,walkMin:1.2,price:0,fee:'gratuit',kind:'extérieur'}]:[]}
 }
 function energyCost(kmRound,opts){const e=Math.min(opts.electriques,opts.autos),g=opts.autos-e;return kmRound/100*(g*GAS+e*ELEC)}
 function gmaps(from,to,mode){return 'https://www.google.com/maps/dir/?api=1&origin='+from.lat+','+from.lon+'&destination='+to.lat+','+to.lon+'&travelmode='+(mode||'driving')}
