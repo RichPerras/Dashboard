@@ -430,12 +430,40 @@ function rideSteps(edges){
   }
   return steps;
 }
-// Le fleuve entre Longueuil et l'ile Sainte-Helene ne se traverse pas a pied :
-// une destination cote ile (lon < -73.528, ex. La Ronde) n'est pas a distance de
-// marche de Longueuil malgre la proximite a vol d'oiseau, et inversement.
+// Barrière d'eau pour la marche : le fleuve ne se traverse pas à pied entre
+// les îles du parc Jean-Drapeau (Sainte-Hélène et Notre-Dame) et les rives de
+// Montréal ou de Longueuil, malgré la proximité à vol d'oiseau (ex. La Ronde
+// semblait à 1,6 km à pied de Papineau). Une destination dans les îles n'a
+// donc qu'une station de descente / plus proche possible, Jean-Drapeau, et
+// Jean-Drapeau est exclue pour une destination hors des îles. Polygones
+// approximatifs des deux îles (sommets [lat,lon], généreux côté eau mais
+// arrêtés avant les rives opposées : Vieux-Port, Papineau et Longueuil
+// restent hors îles).
+const ILES_JEAN_DRAPEAU=[
+  // île Sainte-Hélène (La Ronde au nord, Biosphère et station au sud)
+  [[45.5285,-73.5385],[45.5280,-73.5320],[45.5200,-73.5275],[45.5130,-73.5275],
+   [45.5085,-73.5310],[45.5085,-73.5380],[45.5130,-73.5410],[45.5190,-73.5405]],
+  // île Notre-Dame (Casino, plage Jean-Doré, circuit Gilles-Villeneuve)
+  [[45.5120,-73.5320],[45.5100,-73.5240],[45.5050,-73.5195],[45.4970,-73.5190],
+   [45.4915,-73.5260],[45.4920,-73.5350],[45.4980,-73.5390],[45.5050,-73.5370],
+   [45.5100,-73.5350]]
+];
+function dansPolygone(pt,poly){ // lancer de rayon, x=lon, y=lat
+  let dedans=false;
+  for(let i=0,j=poly.length-1;i<poly.length;j=i++){
+    const yi=poly[i][0],xi=poly[i][1],yj=poly[j][0],xj=poly[j][1];
+    if((yi>pt.lat)!==(yj>pt.lat)&&pt.lon<(xj-xi)*(pt.lat-yi)/(yj-yi)+xi)dedans=!dedans;
+  }
+  return dedans;
+}
+const dansIlesJeanDrapeau=pt=>ILES_JEAN_DRAPEAU.some(poly=>dansPolygone(pt,poly));
 function stationBarriere(id,pt){
+  if(dansIlesJeanDrapeau(pt))return id!=='jean-drapeau';
+  if(id==='jean-drapeau')return true;
+  // Reste l'ancienne barrière Longueuil <-> rive de Montréal près des îles :
+  // Longueuil n'est pas à distance de marche d'une destination côté Montréal
+  // (et Jean-Drapeau, ci-dessus, pas d'une destination côté Longueuil).
   if(id==='longueuil-universite-de-sherbrooke')return pt.lon<-73.528&&hav(pt,stPt('jean-drapeau'))<3;
-  if(id==='jean-drapeau')return pt.lon>=-73.528&&hav(pt,stPt('longueuil-universite-de-sherbrooke'))<3;
   return false;
 }
 function nearestStation(pt){let best=null,bd=1e9;for(const id in ST){if(stationBarriere(id,pt))continue;const d=hav(pt,stPt(id));if(d<bd){bd=d;best=id}}return{id:best,km:bd,walkKm:bd*1.25,walkMin:bd*1.25/5*60}}
