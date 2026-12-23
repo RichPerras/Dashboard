@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#121212">
-<title>Itinéraire métro / REM — Montréal et environs</title>
-<meta name="description" content="Entre un départ et une destination : accessibilité métro/REM, meilleur itinéraire en temps ou en coût, stationnements incitatifs, auto, taxi, train et autobus interurbain.">
+<title>Itinéraire métro / REM et coût d'une sortie — Montréal et environs</title>
+<meta name="description" content="Itinéraire métro/REM (accessibilité, meilleur trajet, stationnements, auto, taxi, train, autobus) et calculateur du coût complet d'une sortie : billets, repas, transport, stationnement, taxes et pourboire.">
 <style>
 /* === VARIABLES ET THÈMES (repris de Dashboard.html) === */
 :root{
@@ -198,6 +198,51 @@ a.yaller{display:inline-flex;align-items:center;min-height:44px;vertical-align:m
     .tri span{display:none}
     #go{font-size:1rem;padding:13px 8px}
 }
+
+/* === MENU PRINCIPAL + COÛT D'UNE SORTIE (parité version Muse, 2026-12-23) === */
+[hidden]{display:none!important}
+.barre-nav{position:sticky;top:0;z-index:50;display:flex;gap:6px;background-color:var(--bg-color);padding:6px 0;margin-bottom:10px}
+.barre-nav button{flex:1;min-height:44px;min-width:0;background-color:var(--button-bg);color:var(--text-color);border:1px solid var(--border-color);border-radius:4px;font-family:var(--font-family);font-size:.9rem;font-weight:600;cursor:pointer;padding:6px 4px;overflow-wrap:anywhere}
+.barre-nav button.on{background-color:var(--title-color);color:var(--bg-color);text-shadow:none}
+body.pipboy .barre-nav button{border-radius:2px;text-transform:uppercase;letter-spacing:.5px}
+body.pipboy .barre-nav button.on{background-color:#1ff042;color:#020d04;box-shadow:0 0 12px #1ff042}
+.menu-choix{display:block;width:100%;text-align:left;background-color:var(--card-bg);color:var(--text-color);border:1px solid var(--border-color);border-radius:6px;padding:18px 14px;margin-bottom:10px;font-family:var(--font-family);cursor:pointer;box-shadow:var(--box-shadow)}
+.menu-choix b{display:block;font-size:1.15rem;color:var(--title-color);margin-bottom:4px}
+.menu-choix span{color:var(--muted);font-size:.92rem;line-height:1.4}
+.menu-choix:hover{filter:brightness(1.2)}
+button.plein{width:100%;background-color:var(--title-color);color:var(--bg-color);border:1px solid var(--border-color);border-radius:4px;padding:13px 8px;font-family:var(--font-family);font-size:1rem;font-weight:bold;cursor:pointer;text-shadow:none;margin-top:10px}
+button.plein:hover{filter:brightness(1.15)}
+body.pipboy button.plein{background-color:#1ff042;color:#020d04;border-radius:2px;text-transform:uppercase;letter-spacing:.5px;box-shadow:0 0 12px #1ff042}
+button.retour-menu{background-color:var(--button-bg);color:var(--text-color);text-shadow:var(--text-shadow)}
+body.pipboy button.retour-menu{background-color:var(--button-bg);color:var(--text-color);box-shadow:0 0 6px rgba(31,240,66,.3)}
+.compteurs.deux{grid-template-columns:1fr 1fr}
+.poste{display:grid;grid-template-columns:minmax(0,1fr) 104px;gap:6px 8px;align-items:center;padding:8px 0;border-bottom:1px solid var(--border-color)}
+.poste:last-child{border-bottom:0}
+.poste .nom{font-weight:600;font-size:.95rem;min-width:0;overflow-wrap:anywhere}
+.poste .nom small{display:block;color:var(--muted);font-weight:400;font-size:.8rem}
+.poste input[type=number],.champ-num{width:100%;background-color:var(--input-bg);color:var(--text-color);border:1px solid var(--border-color);padding:9px 8px;border-radius:4px;font-family:var(--font-family);font-size:1rem;min-height:44px;outline:none}
+.poste input[type=number]:focus,.champ-num:focus{border-color:var(--title-color)}
+.poste .options{grid-column:1/-1;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.poste select{background-color:var(--input-bg);color:var(--text-color);border:1px solid var(--border-color);border-radius:4px;font-family:var(--font-family);font-size:.9rem;min-height:40px;padding:4px;max-width:100%}
+.poste label.tax{display:flex;align-items:center;gap:6px;margin:0;font-size:.88rem;color:var(--text-color);font-weight:400;min-height:40px}
+.poste label.tax input{width:20px;height:20px;accent-color:var(--title-color)}
+.poste .ligne-total{margin-left:auto;font-weight:700;color:var(--title-color);white-space:nowrap}
+.grille2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.total-gros{font-size:1.6rem;font-weight:bold;color:var(--title-color);line-height:1.2;overflow-wrap:anywhere}
+.barre-ligne{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;margin:8px 0;font-size:.9rem}
+.barre-ligne .piste{grid-column:1/-1;height:12px;background-color:var(--stat-bg);border:1px solid var(--border-color);border-radius:6px;overflow:hidden}
+.barre-ligne .remplissage{height:100%;background-color:var(--title-color);min-width:0}
+body.pipboy .barre-ligne .remplissage{background-color:#1ff042;box-shadow:0 0 8px #1ff042}
+.estime{display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid var(--border-color)}
+.estime:last-child{border-bottom:0}
+.estime .infos{flex:1;min-width:0;overflow-wrap:anywhere}
+.estime small{color:var(--muted);display:block}
+.estime button{min-height:44px}
+@media(max-width:520px){
+    .compteurs.deux{grid-template-columns:1fr}
+    .grille2{grid-template-columns:1fr}
+    .barre-nav button{font-size:.82rem}
+}
 </style>
 </head>
 <body>
@@ -212,6 +257,19 @@ a.yaller{display:inline-flex;align-items:center;min-height:44px;vertical-align:m
         </label>
     </div>
 </div>
+
+<nav class="barre-nav" id="barreNav" hidden aria-label="Navigation entre les outils">
+  <button type="button" data-vue="menu">← Menu</button>
+  <button type="button" data-vue="itineraire">Itinéraire</button>
+  <button type="button" data-vue="cout">Coût d'une sortie</button>
+</nav>
+<section id="vueMenu">
+  <h1>🧭 Itinéraire et coût d'une sortie</h1>
+  <p class="sous">Deux outils, tout se calcule dans ton navigateur : rien n'est envoyé à un serveur à nous.</p>
+  <button type="button" class="menu-choix" data-vue="itineraire"><b>🧭 Itinéraire métro / REM</b><span>Départ et destination au Québec : accessibilité métro/REM, meilleur itinéraire en temps ou en coût, stationnement incitatif, auto, taxi, train et autobus interurbain.</span></button>
+  <button type="button" class="menu-choix" data-vue="cout"><b>💸 Coût d'une sortie</b><span>Billets, frais de service, repas, boissons, transport, stationnement et essence : total, coût par personne, budget et répartition, taxes TPS/TVQ et pourboire inclus.</span></button>
+</section>
+<div id="vueItineraire" hidden>
 <h1>🧭 Itinéraire métro / REM</h1>
 <p class="sous">Départ et destination au Québec : accessibilité métro/REM, meilleur itinéraire, stationnement incitatif hors centre-ville, coûts — et train/autobus quand le métro ne se rend pas.</p>
 
@@ -250,7 +308,43 @@ a.yaller{display:inline-flex;align-items:center;min-height:44px;vertical-align:m
   <button id="btnInfo" type="button" aria-label="À propos des estimations" aria-expanded="false" aria-controls="infoEstimations" title="À propos des estimations">ⓘ</button>
   <p class="pied" id="infoEstimations" hidden>Estimations seulement : temps d'auto sans trafic en temps réel, attente moyenne sur le quai, marche estimée, prix de stationnement approximatifs (incitatifs payants obligatoires inclus au coût : Longueuil et Angrignon ≈ 15 $/jour, De la Concorde 9,25 $/jour; Angrignon gratuit la nuit de 21 h à 7 h). Tarifs ARTM du 1<sup>er</sup> juillet 2026 (A 3,75 $, AB 5,00 $, ABC 7,00 $; aller-retour 2 passages 7,00 / 9,75 / 13,50 $). Réseau : 68 stations de métro STM et 21 stations du REM en service (antennes Brossard, Deux-Montagnes et Anse-à-l'Orme), données extraites en décembre 2026. Autobus du dernier bout : STM en détail; STL, exo et RTL non couverts en détail (lien d'itinéraire fourni). Géocodage OpenStreetMap (Nominatim, repli Photon pour les lieux nommés, plus quelques lieux récents ajoutés à la main en attendant leur ajout à OpenStreetMap), itinéraires auto OSRM, calculs faits dans ton navigateur; rien n'est envoyé à un serveur à nous. Trajets récents gardés seulement dans ton navigateur.</p>
 </div>
+
+<button type="button" class="plein retour-menu" data-vue="menu">← Retour au menu principal</button>
+</div>
+<section id="vueCout" hidden>
+  <h1>💸 Coût d'une sortie</h1>
+  <p class="sous">Montants avant taxes; coche « taxable » pour ajouter TPS/TVQ (14,975 %). Pourboire calculé sur le repas avant taxes, sans taxes dessus. Tout reste dans ton navigateur.</p>
+  <section class="carte" aria-label="Paramètres de la sortie">
+    <label for="coutNom">Nom de la sortie</label>
+    <input id="coutNom" type="text" autocomplete="off" placeholder="Ex. Spectacle au centre-ville">
+    <p class="note" id="coutPontNote" hidden></p>
+    <div class="compteurs deux">
+      <div class="compteur"><div class="lab">Personnes</div><div class="ctl"><button type="button" data-cc="personnes" data-d="-1" aria-label="Moins de personnes">−</button><b id="coutNPersonnes">2</b><button type="button" data-cc="personnes" data-d="1" aria-label="Plus de personnes">+</button></div></div>
+      <div class="compteur"><div class="lab">Autos</div><div class="ctl"><button type="button" data-cc="autos" data-d="-1" aria-label="Moins d'autos">−</button><b id="coutNAutos">1</b><button type="button" data-cc="autos" data-d="1" aria-label="Plus d'autos">+</button></div></div>
+    </div>
+    <div id="coutPostes"></div>
+    <div class="grille2">
+      <div><label for="coutPourboire">Pourboire sur le repas (%)</label><input id="coutPourboire" class="champ-num" type="number" min="0" step="1" inputmode="decimal" value="15"></div>
+      <div><label for="coutBudget">Budget par personne (optionnel, $)</label><input id="coutBudget" class="champ-num" type="number" min="0" step="1" inputmode="decimal" placeholder="Ex. 150"></div>
+    </div>
+  </section>
+  <section class="carte" aria-label="Résultat" aria-live="polite">
+    <div class="chiffres">
+      <div><b class="total-gros" id="coutTotal">0,00 $</b><span>total de la sortie</span></div>
+      <div><b class="total-gros" id="coutParPersonne">0,00 $</b><span>par personne</span></div>
+    </div>
+    <p class="note" id="coutBudgetEcart" hidden></p>
+    <div id="coutBarres"></div>
+  </section>
+  <section class="carte" aria-label="Estimations enregistrées">
+    <button type="button" class="plein" id="coutEnregistrer" style="margin-top:0">Enregistrer cette estimation</button>
+    <p class="note" id="coutMessage" role="status"></p>
+    <div id="coutEstimations"></div>
+  </section>
+  <button type="button" class="plein retour-menu" data-vue="menu">← Retour au menu principal</button>
+</section>
 </main>
+
 
 <script>
 (function(){
@@ -653,6 +747,32 @@ function resumeHtml(o){
   if(o.kind==='taxi')return fmtKm(o.drive.km)+' porte à porte, aller simple ≈ '+fmt$(o.oneWay);
   return o.from+' → '+o.to;
 }
+
+function pontInfo(plan){
+  const{ranked}=rankOptions(plan,tri);
+  const o=ranked[0]||plan.car,opts=plan.opts;
+  const info={kind:o.kind,nom:dest?dest.name:'',personnes:opts.personnes,autos:opts.autos,
+    transport:{montant:0,mode:'personne'},stationnement:{montant:0,mode:'auto'},
+    essence:{montant:0,mode:'auto'},note:''};
+  if(o.kind==='transit'||o.kind==='marche'){
+    info.transport.montant=o.fare[1];
+    if(o.kind==='transit'&&o.mand){info.stationnement.montant=o.mand;
+      info.note='Repris de l\'itinéraire : '+o.fare[2]+' aller-retour par personne et stationnement payant obligatoire à '+ST[o.boarding][0]+', par auto. Énergie auto non reprise : ajoute-la au poste Essence si tu veux.';}
+    else if(o.kind==='transit'&&o.opt){info.note='Repris de l\'itinéraire : '+o.fare[2]+' aller-retour par personne. Stationnement à '+ST[o.boarding][0]+' mis à 0 $ (gratuit premier arrivé; réservé ≈ '+fmt$(o.opt)+' par auto si tu préfères le garantir). Énergie auto non reprise.';}
+    else info.note='Repris de l\'itinéraire : '+o.fare[2]+' aller-retour par personne; aucun stationnement payant pour cette option.';
+  }else if(o.kind==='auto'){
+    info.stationnement.montant=o.nearPark?o.nearPark.price:0;
+    info.essence.montant=Math.round(o.energy/Math.max(1,opts.autos)*100)/100;
+    info.note='Repris de l\'itinéraire (auto seulement, première option classée) : stationnement à destination par auto et énergie aller-retour par auto. Aucun titre de transport, pour ne pas compter double.';
+  }else if(o.kind==='taxi'){
+    info.transport={montant:Math.round(o.costMin*100)/100,mode:'total'};
+    info.note='Repris de l\'itinéraire (taxi / Uber, première option classée) : aller-retour approximatif pour le groupe, taxes incluses, au poste Transport en mode total. Stationnement et essence à 0 $.';
+  }else{
+    info.transport.montant=Math.round(2*o.oneWay/Math.max(1,opts.personnes)*100)/100;
+    info.note='Repris de l\'itinéraire ('+o.title+', première option classée) : billet aller-retour estimé par personne au poste Transport. Accès aux gares/terminus, stationnement et essence non repris.';
+  }
+  return info;
+}
 function render(plan){
   lastPlan=plan;const{ranked,carAdv,after}=rankOptions(plan,tri);
   const v=plan.verdict;let h='<section class="carte verdict">';
@@ -673,12 +793,14 @@ function render(plan){
   ranked.forEach((o,i)=>{h+=card(o,i===0?(tri==='cout'?'Moins cher':'Meilleur temps'):null)});
   after.forEach(o=>{h+=card(o,'Comparaison')});
   h+=card(plan.taxi,null);
+  h+='<section class="carte"><button type="button" class="plein" id="pontCout" style="margin-top:0">Estimer le coût complet de cette sortie</button><p class="note">Reprend la destination, les personnes/autos et le transport + stationnement de la première option classée ci-dessus, puis ouvre le calculateur Coût d\'une sortie.</p></section>';
   $('resultats').innerHTML=h;
   document.querySelectorAll('.opt .detbtn').forEach(b=>b.onclick=()=>{
     const cardEl=b.closest('.opt'),was=cardEl.classList.contains('ouvert');
     document.querySelectorAll('.opt.ouvert').forEach(c=>{c.classList.remove('ouvert');c.querySelector('.detbtn').textContent='Détails'});
     if(!was){cardEl.classList.add('ouvert');b.textContent='Masquer les détails'}
   });
+  const pont=$('pontCout');if(pont)pont.onclick=()=>{if(window.appliquerPont)window.appliquerPont(pontInfo(lastPlan))};
 }
 async function lancer(){
   const etat=$('etat');
@@ -728,7 +850,191 @@ if(typeof document!=='undefined'&&$('go')){
     }).catch(()=>{});
   }
 }
-globalThis.ITIN={computePlan,rankOptions,nearestStation,trierParDistance,pointRef,DATA};
+globalThis.ITIN={computePlan,rankOptions,nearestStation,trierParDistance,pointRef,DATA,pontInfo};
+</script>
+<script>
+"use strict";
+/* === MENU PRINCIPAL + COÛT D'UNE SORTIE (parité version Muse, 2026-12-23) === */
+(function(){
+const $c=id=>document.getElementById(id);
+const escC=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmtC=v=>v.toFixed(2).replace('.',',')+' $';
+const TAXES=0.14975; // TPS 5 % + TVQ 9,975 %
+const arrondi=v=>Math.round(v*100)/100;
+const POSTES=[
+ {id:'billets',nom:'Billets',mode:'personne',taxable:true},
+ {id:'frais',nom:'Frais de service',mode:'personne',taxable:true},
+ {id:'repas',nom:'Repas',mode:'personne',taxable:true},
+ {id:'boissons',nom:'Boissons',mode:'personne',taxable:true},
+ {id:'transport',nom:'Transport',aide:'titre aller-retour, taxi…',mode:'personne',taxable:false},
+ {id:'stationnement',nom:'Stationnement',mode:'auto',taxable:false},
+ {id:'essence',nom:'Essence / énergie',mode:'auto',taxable:false}
+];
+const MODES=[['personne','par personne'],['auto','par auto'],['total','total']];
+/* Fonction de calcul pure (testable hors navigateur) :
+   etat = {personnes,autos,pourboirePct,budget,postes:{id:{montant,mode,taxable}}}
+   Pourboire sur la base du repas avant taxes, jamais taxé, inclus dans la
+   ligne Repas. Taxes arrondies au cent par poste. */
+function calculerSortie(etat){
+  const personnes=Math.max(1,etat.personnes||1),autos=Math.max(1,etat.autos||1);
+  const lignes=POSTES.map(def=>{
+    const p=(etat.postes&&etat.postes[def.id])||{};
+    const montant=Math.max(0,+p.montant||0);
+    const mult=p.mode==='auto'?autos:p.mode==='total'?1:personnes;
+    const base=arrondi(montant*mult);
+    const taxes=p.taxable?arrondi(base*TAXES):0;
+    const pourboire=def.id==='repas'?arrondi(base*Math.max(0,+etat.pourboirePct||0)/100):0;
+    return{id:def.id,nom:def.nom,base,taxes,pourboire,total:arrondi(base+taxes+pourboire)};
+  });
+  const total=arrondi(lignes.reduce((a,l)=>a+l.total,0));
+  const parPersonne=arrondi(total/personnes);
+  const budget=+etat.budget>0?+etat.budget:null;
+  return{lignes,total,parPersonne,budget,
+    ecartBudget:budget===null?null:arrondi(budget-parPersonne)};
+}
+globalThis.COUT_SORTIE={calculerSortie,POSTES,TAXES};
+if(typeof document==='undefined'||!$c('vueCout'))return;
+
+/* --- navigation menu / outils (hash #menu, #itineraire, #cout) --- */
+const VUES={menu:'vueMenu',itineraire:'vueItineraire',cout:'vueCout'};
+function montrer(vue){
+  if(!VUES[vue])vue='menu';
+  for(const k in VUES)$c(VUES[k]).hidden=k!==vue;
+  $c('barreNav').hidden=vue==='menu';
+  $c('barreNav').querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.vue===vue));
+  window.scrollTo(0,0);
+}
+function allerA(vue){
+  if(location.hash==='#'+vue)montrer(vue);else location.hash=vue;
+}
+document.querySelectorAll('[data-vue]').forEach(b=>b.onclick=()=>allerA(b.dataset.vue));
+window.addEventListener('hashchange',()=>montrer(location.hash.slice(1)));
+montrer(location.hash.slice(1));
+
+/* --- état du calculateur --- */
+const etat={personnes:2,autos:1,postes:{}};
+POSTES.forEach(d=>etat.postes[d.id]={montant:'',mode:d.mode,taxable:d.taxable});
+$c('coutPostes').innerHTML=POSTES.map(d=>
+ '<div class="poste" data-poste="'+d.id+'">'
+ +'<div class="nom">'+escC(d.nom)+(d.aide?'<small>'+escC(d.aide)+'</small>':'')+'</div>'
+ +'<input type="number" min="0" step="0.01" inputmode="decimal" placeholder="0,00 $" aria-label="Montant : '+escC(d.nom)+'">'
+ +'<div class="options"><select aria-label="Mode de calcul : '+escC(d.nom)+'">'
+ +MODES.map(m=>'<option value="'+m[0]+'"'+(m[0]===d.mode?' selected':'')+'>'+m[1]+'</option>').join('')
+ +'</select><label class="tax"><input type="checkbox"'+(d.taxable?' checked':'')+'> taxable</label>'
+ +'<span class="ligne-total" data-total></span></div></div>').join('');
+function lireEtat(){
+  document.querySelectorAll('#coutPostes .poste').forEach(el=>{
+    const p=etat.postes[el.dataset.poste];
+    p.montant=el.querySelector('input[type=number]').value;
+    p.mode=el.querySelector('select').value;
+    p.taxable=el.querySelector('input[type=checkbox]').checked;
+  });
+  return{personnes:etat.personnes,autos:etat.autos,
+    pourboirePct:$c('coutPourboire').value,budget:$c('coutBudget').value,
+    postes:JSON.parse(JSON.stringify(etat.postes))};
+}
+function recalculer(){
+  $c('coutNPersonnes').textContent=etat.personnes;
+  $c('coutNAutos').textContent=etat.autos;
+  const r=calculerSortie(lireEtat());
+  document.querySelectorAll('#coutPostes .poste').forEach(el=>{
+    const l=r.lignes.find(x=>x.id===el.dataset.poste);
+    el.querySelector('[data-total]').textContent=l.total>0?fmtC(l.total):'';
+  });
+  $c('coutTotal').textContent=fmtC(r.total);
+  $c('coutParPersonne').textContent=fmtC(r.parPersonne);
+  const ec=$c('coutBudgetEcart');
+  if(r.ecartBudget===null)ec.hidden=true;
+  else{ec.hidden=false;
+    ec.textContent=r.ecartBudget>=0
+      ?'Sous le budget de '+fmtC(r.ecartBudget)+' par personne (budget '+fmtC(r.budget)+').'
+      :'Au-dessus du budget de '+fmtC(-r.ecartBudget)+' par personne (budget '+fmtC(r.budget)+').';}
+  const actives=r.lignes.filter(l=>l.total>0);
+  $c('coutBarres').innerHTML=actives.length?actives.map(l=>{
+    const pct=r.total>0?Math.round(l.total/r.total*1000)/10:0;
+    const detail=[l.taxes?'taxes '+fmtC(l.taxes):'',l.pourboire?'pourboire '+fmtC(l.pourboire):''].filter(Boolean).join(' · ');
+    return '<div class="barre-ligne"><span>'+escC(l.nom)+' · '+String(pct).replace('.',',')+' %'+(detail?' <small class="note">('+detail+')</small>':'')+'</span><b>'+fmtC(l.total)+'</b>'
+      +'<div class="piste"><div class="remplissage" style="width:'+pct+'%"></div></div></div>';
+  }).join(''):'<p class="note">Entre un montant pour voir la répartition.</p>';
+  return r;
+}
+document.querySelectorAll('[data-cc]').forEach(b=>b.onclick=()=>{
+  const d=+b.dataset.d;
+  if(b.dataset.cc==='personnes')etat.personnes=Math.min(20,Math.max(1,etat.personnes+d));
+  else etat.autos=Math.min(10,Math.max(1,etat.autos+d));
+  recalculer();
+});
+['coutPourboire','coutBudget'].forEach(id=>$c(id).addEventListener('input',recalculer));
+$c('coutPostes').addEventListener('input',recalculer);
+$c('coutPostes').addEventListener('change',recalculer);
+
+/* --- estimations enregistrées (localStorage seulement) --- */
+const CLE='itineraire_sorties';
+function estimations(){try{const v=JSON.parse(localStorage.getItem(CLE)||'[]');return Array.isArray(v)?v:[]}catch(e){return[]}}
+function sauverEstimations(liste){try{localStorage.setItem(CLE,JSON.stringify(liste))}catch(e){}}
+function rendreEstimations(){
+  const liste=estimations(),box=$c('coutEstimations');
+  box.innerHTML=liste.length?liste.map((e,i)=>{
+    const r=calculerSortie(e.etat);
+    return '<div class="estime"><div class="infos">'+escC(e.nom)
+      +'<small>'+fmtC(r.total)+' au total · '+fmtC(r.parPersonne)+' par personne · '+e.etat.personnes+' pers.</small></div>'
+      +'<button type="button" class="act" data-rouvrir="'+i+'">Rouvrir</button>'
+      +'<button type="button" class="act" data-supprimer="'+i+'" aria-label="Supprimer cette estimation">✕</button></div>';
+  }).join(''):'<p class="note">Aucune estimation enregistrée pour le moment.</p>';
+  box.querySelectorAll('[data-rouvrir]').forEach(b=>b.onclick=()=>appliquerEstimation(liste[+b.dataset.rouvrir]));
+  box.querySelectorAll('[data-supprimer]').forEach(b=>b.onclick=()=>{
+    const l=estimations();l.splice(+b.dataset.supprimer,1);sauverEstimations(l);rendreEstimations();
+    $c('coutMessage').textContent='Estimation supprimée.';
+  });
+}
+function appliquerEstimation(e){
+  if(!e)return;
+  $c('coutNom').value=e.nom||'';
+  etat.personnes=Math.min(20,Math.max(1,e.etat.personnes||2));
+  etat.autos=Math.min(10,Math.max(1,e.etat.autos||1));
+  $c('coutPourboire').value=e.etat.pourboirePct===''||e.etat.pourboirePct==null?15:e.etat.pourboirePct;
+  $c('coutBudget').value=e.etat.budget||'';
+  POSTES.forEach(d=>{
+    const p=(e.etat.postes||{})[d.id]||{montant:'',mode:d.mode,taxable:d.taxable};
+    etat.postes[d.id]={montant:p.montant,mode:p.mode,taxable:!!p.taxable};
+    const el=document.querySelector('#coutPostes .poste[data-poste="'+d.id+'"]');
+    el.querySelector('input[type=number]').value=p.montant;
+    el.querySelector('select').value=p.mode;
+    el.querySelector('input[type=checkbox]').checked=!!p.taxable;
+  });
+  $c('coutPontNote').hidden=true;
+  recalculer();window.scrollTo(0,0);
+}
+$c('coutEnregistrer').onclick=()=>{
+  const nom=$c('coutNom').value.trim();
+  if(!nom){$c('coutMessage').innerHTML='<span class="erreur">Donne un nom à la sortie avant de l\'enregistrer.</span>';$c('coutNom').focus();return}
+  const liste=estimations();
+  liste.unshift({nom,etat:lireEtat()});
+  sauverEstimations(liste.slice(0,30));rendreEstimations();
+  $c('coutMessage').textContent='Estimation « '+nom+' » enregistrée dans ce navigateur.';
+};
+
+/* --- pont itinéraire → calculateur (appelé par le bouton des résultats) --- */
+window.appliquerPont=function(info){
+  if(!info)return;
+  if(info.nom)$c('coutNom').value=info.nom;
+  etat.personnes=Math.min(20,Math.max(1,info.personnes||2));
+  etat.autos=Math.min(10,Math.max(1,info.autos||1));
+  const poser=(id,val)=>{
+    const el=document.querySelector('#coutPostes .poste[data-poste="'+id+'"]');
+    el.querySelector('input[type=number]').value=val.montant>0?val.montant:'';
+    el.querySelector('select').value=val.mode;
+    el.querySelector('input[type=checkbox]').checked=false;
+  };
+  poser('transport',info.transport);
+  poser('stationnement',info.stationnement);
+  poser('essence',info.essence);
+  const note=$c('coutPontNote');
+  note.textContent=info.note||'';note.hidden=!info.note;
+  recalculer();allerA('cout');
+};
+recalculer();rendreEstimations();
+})();
 </script>
 <script>
 function toggleTheme(pIsPipboy){
