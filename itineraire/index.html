@@ -475,7 +475,7 @@ async function destParkings(dest){
   const d=0.02,view=[dest.lon-d,dest.lat+d,dest.lon+d,dest.lat-d].join(',');
   try{
     const qs=['stationnement','parking'];let j=[];
-    for(const q of qs){const u='https://nominatim.openstreetmap.org/search?format=jsonv2&limit=30&extratags=1&bounded=1&viewbox='+view+'&q='+encodeURIComponent(q);
+    for(const q of qs){const u='https://nominatim.openstreetmap.org/search?format=jsonv2&limit=50&extratags=1&bounded=1&viewbox='+view+'&q='+encodeURIComponent(q);
       const r=await fetch(u);if(r.ok)j=j.concat(await r.json());}
     const out=[];
     for(const x of j){if(x.type!=='parking')continue;const acc=x.extratags&&x.extratags.access;if(acc==='private'||acc==='customers')continue;const p={lat:+x.lat,lon:+x.lon};
@@ -556,7 +556,9 @@ async function computePlan(origin,dest,opts){
     options.length=0;options.push(...keep);
   }
   // auto seulement
-  const nearPark=parkDest[0]||null;
+  // lot retenu : le moins cher a quelques minutes de marche du plus pres
+  // (evite qu un petit lot payant d abonnement, ex. Mail Champlain, impose son prix)
+  const nearPark=parkDest.length?parkDest.filter(x=>x.walkMin<=parkDest[0].walkMin+5).sort((a,b)=>a.price-b.price||a.walkMin-b.walkMin)[0]:null;
   const carWalk=nearPark?nearPark.walkMin:0;
   const carEnergy=energyCost(driveDest.km*2,opts);
   const carParkPrice=nearPark?nearPark.price*opts.autos:0;
