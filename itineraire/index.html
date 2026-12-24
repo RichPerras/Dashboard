@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#121212">
-<title>Itinéraire métro / REM — Montréal et environs</title>
-<meta name="description" content="Entre un départ et une destination : accessibilité métro/REM, meilleur itinéraire en temps ou en coût, stationnements incitatifs, auto, taxi, train et autobus interurbain.">
+<title>Itinéraire métro / REM et coût d'une sortie — Montréal et environs</title>
+<meta name="description" content="Itinéraire métro/REM (accessibilité, meilleur trajet, stationnements, auto, taxi, train, autobus) et calculateur du coût complet d'une sortie : billets, repas, transport, stationnement, taxes et pourboire.">
 <style>
 /* === VARIABLES ET THÈMES (repris de Dashboard.html) === */
 :root{
@@ -198,6 +198,54 @@ a.yaller{display:inline-flex;align-items:center;min-height:44px;vertical-align:m
     .tri span{display:none}
     #go{font-size:1rem;padding:13px 8px}
 }
+
+/* === MENU PRINCIPAL + COÛT D'UNE SORTIE (parité version Muse, 2026-12-23) === */
+[hidden]{display:none!important}
+.barre-nav{position:sticky;top:0;z-index:50;display:flex;gap:6px;background-color:var(--bg-color);padding:6px 0;margin-bottom:10px}
+.barre-nav button{flex:1;min-height:44px;min-width:0;background-color:var(--button-bg);color:var(--text-color);border:1px solid var(--border-color);border-radius:4px;font-family:var(--font-family);font-size:.9rem;font-weight:600;cursor:pointer;padding:6px 4px;overflow-wrap:anywhere}
+.barre-nav button.on{background-color:var(--title-color);color:var(--bg-color);text-shadow:none}
+body.pipboy .barre-nav button{border-radius:2px;text-transform:uppercase;letter-spacing:.5px}
+body.pipboy .barre-nav button.on{background-color:#1ff042;color:#020d04;box-shadow:0 0 12px #1ff042}
+.menu-choix{display:block;width:100%;text-align:left;background-color:var(--card-bg);color:var(--text-color);border:1px solid var(--border-color);border-radius:6px;padding:18px 14px;margin-bottom:10px;font-family:var(--font-family);cursor:pointer;box-shadow:var(--box-shadow)}
+.menu-choix b{display:block;font-size:1.15rem;color:var(--title-color);margin-bottom:4px}
+.menu-choix span{color:var(--muted);font-size:.92rem;line-height:1.4}
+.menu-choix:hover{filter:brightness(1.2)}
+button.plein{width:100%;background-color:var(--title-color);color:var(--bg-color);border:1px solid var(--border-color);border-radius:4px;padding:13px 8px;font-family:var(--font-family);font-size:1rem;font-weight:bold;cursor:pointer;text-shadow:none;margin-top:10px}
+button.plein:hover{filter:brightness(1.15)}
+body.pipboy button.plein{background-color:#1ff042;color:#020d04;border-radius:2px;text-transform:uppercase;letter-spacing:.5px;box-shadow:0 0 12px #1ff042}
+button.retour-menu{background-color:var(--button-bg);color:var(--text-color);text-shadow:var(--text-shadow)}
+body.pipboy button.retour-menu{background-color:var(--button-bg);color:var(--text-color);box-shadow:0 0 6px rgba(31,240,66,.3)}
+.compteurs.deux{grid-template-columns:1fr 1fr}
+.poste{display:grid;grid-template-columns:minmax(0,1fr) 104px;gap:6px 8px;align-items:center;padding:8px 0;border-bottom:1px solid var(--border-color)}
+.poste:last-child{border-bottom:0}
+.poste .nom{font-weight:600;font-size:.95rem;min-width:0;overflow-wrap:anywhere}
+.poste .nom small{display:block;color:var(--muted);font-weight:400;font-size:.8rem}
+.poste input[type=number],.champ-num{width:100%;background-color:var(--input-bg);color:var(--text-color);border:1px solid var(--border-color);padding:9px 8px;border-radius:4px;font-family:var(--font-family);font-size:1rem;min-height:44px;outline:none}
+.poste input[type=number]:focus,.champ-num:focus{border-color:var(--title-color)}
+.poste .options{grid-column:1/-1;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.poste select{background-color:var(--input-bg);color:var(--text-color);border:1px solid var(--border-color);border-radius:4px;font-family:var(--font-family);font-size:.9rem;min-height:40px;padding:4px;max-width:100%}
+select.lien-select{width:100%;max-width:100%;background-color:var(--input-bg);color:var(--text-color);border:1px solid var(--border-color);border-radius:4px;font-family:var(--font-family);font-size:1rem;min-height:48px;padding:8px}
+select.lien-select:focus{border-color:var(--title-color)}
+.lien-titre{margin:0 0 6px;font-size:1rem}
+.poste label.tax{display:flex;align-items:center;gap:6px;margin:0;font-size:.88rem;color:var(--text-color);font-weight:400;min-height:40px}
+.poste label.tax input{width:20px;height:20px;accent-color:var(--title-color)}
+.poste .ligne-total{margin-left:auto;font-weight:700;color:var(--title-color);white-space:nowrap}
+.grille2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.total-gros{font-size:1.6rem;font-weight:bold;color:var(--title-color);line-height:1.2;overflow-wrap:anywhere}
+.barre-ligne{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;margin:8px 0;font-size:.9rem}
+.barre-ligne .piste{grid-column:1/-1;height:12px;background-color:var(--stat-bg);border:1px solid var(--border-color);border-radius:6px;overflow:hidden}
+.barre-ligne .remplissage{height:100%;background-color:var(--title-color);min-width:0}
+body.pipboy .barre-ligne .remplissage{background-color:#1ff042;box-shadow:0 0 8px #1ff042}
+.estime{display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid var(--border-color)}
+.estime:last-child{border-bottom:0}
+.estime .infos{flex:1;min-width:0;overflow-wrap:anywhere}
+.estime small{color:var(--muted);display:block}
+.estime button{min-height:44px}
+@media(max-width:520px){
+    .compteurs.deux{grid-template-columns:1fr}
+    .grille2{grid-template-columns:1fr}
+    .barre-nav button{font-size:.82rem}
+}
 </style>
 </head>
 <body>
@@ -212,6 +260,19 @@ a.yaller{display:inline-flex;align-items:center;min-height:44px;vertical-align:m
         </label>
     </div>
 </div>
+
+<nav class="barre-nav" id="barreNav" hidden aria-label="Navigation entre les outils">
+  <button type="button" data-vue="menu">← Menu</button>
+  <button type="button" data-vue="itineraire">Itinéraire</button>
+  <button type="button" data-vue="cout">Coût d'une sortie</button>
+</nav>
+<section id="vueMenu">
+  <h1>🧭 Itinéraire et coût d'une sortie</h1>
+  <p class="sous">Deux outils, tout se calcule dans ton navigateur : rien n'est envoyé à un serveur à nous.</p>
+  <button type="button" class="menu-choix" data-vue="itineraire"><b>🧭 Itinéraire métro / REM</b><span>Départ et destination au Québec : accessibilité métro/REM, meilleur itinéraire en temps ou en coût, stationnement incitatif, auto, taxi, train et autobus interurbain.</span></button>
+  <button type="button" class="menu-choix" data-vue="cout"><b>💸 Coût d'une sortie</b><span>Billets, frais de service, repas, boissons, transport, stationnement et essence : total, coût par personne, budget et répartition, taxes TPS/TVQ et pourboire inclus.</span></button>
+</section>
+<div id="vueItineraire" hidden>
 <h1>🧭 Itinéraire métro / REM</h1>
 <p class="sous">Départ et destination au Québec : accessibilité métro/REM, meilleur itinéraire, stationnement incitatif hors centre-ville, coûts — et train/autobus quand le métro ne se rend pas.</p>
 
@@ -250,7 +311,57 @@ a.yaller{display:inline-flex;align-items:center;min-height:44px;vertical-align:m
   <button id="btnInfo" type="button" aria-label="À propos des estimations" aria-expanded="false" aria-controls="infoEstimations" title="À propos des estimations">ⓘ</button>
   <p class="pied" id="infoEstimations" hidden>Estimations seulement : temps d'auto sans trafic en temps réel, attente moyenne sur le quai, marche estimée, prix de stationnement approximatifs (incitatifs payants obligatoires inclus au coût : Longueuil et Angrignon ≈ 15 $/jour, De la Concorde 9,25 $/jour; Angrignon gratuit la nuit de 21 h à 7 h). Tarifs ARTM du 1<sup>er</sup> juillet 2026 (A 3,75 $, AB 5,00 $, ABC 7,00 $; aller-retour 2 passages 7,00 / 9,75 / 13,50 $). Réseau : 68 stations de métro STM et 21 stations du REM en service (antennes Brossard, Deux-Montagnes et Anse-à-l'Orme), données extraites en décembre 2026. Autobus du dernier bout : STM en détail; STL, exo et RTL non couverts en détail (lien d'itinéraire fourni). Géocodage OpenStreetMap (Nominatim, repli Photon pour les lieux nommés, plus quelques lieux récents ajoutés à la main en attendant leur ajout à OpenStreetMap), itinéraires auto OSRM, calculs faits dans ton navigateur; rien n'est envoyé à un serveur à nous. Trajets récents gardés seulement dans ton navigateur.</p>
 </div>
+
+<button type="button" class="plein retour-menu" data-vue="menu">← Retour au menu principal</button>
+</div>
+<section id="vueCout" hidden>
+  <h1>💸 Coût d'une sortie</h1>
+  <p class="sous">Montants avant taxes; coche « taxable » pour ajouter TPS/TVQ (14,975 %). Pourboire calculé sur le repas avant taxes, sans taxes dessus. Tout reste dans ton navigateur.</p>
+  <section class="carte" aria-label="Lier un itinéraire">
+    <h3 class="lien-titre">🔗 Lier un itinéraire</h3>
+    <p class="note" style="margin-top:0">Choisis un de tes trajets récents : l'option de transport la plus rapide est appliquée d'emblée (Transport, Stationnement, Essence et nom de la sortie), change d'option pour mettre à jour, tout reste modifiable à la main.</p>
+    <label for="lienTrajet">Trajet récent</label>
+    <select id="lienTrajet" class="lien-select"><option value="">— Choisir un trajet récent —</option></select>
+    <div id="lienOptionsBloc" hidden>
+      <label for="lienOption">Option de transport</label>
+      <select id="lienOption" class="lien-select"></select>
+    </div>
+    <p class="note" id="lienNote" role="status" hidden></p>
+    <button type="button" class="act" id="lienNouveau" style="margin-top:10px">Calculer un nouvel itinéraire</button>
+  </section>
+  <section class="carte" aria-label="Paramètres de la sortie">
+    <label for="coutNom">Nom de la sortie</label>
+    <input id="coutNom" type="text" autocomplete="off" placeholder="Ex. Spectacle au centre-ville">
+    <p class="note" id="coutPontNote" hidden></p>
+    <div class="compteurs">
+      <div class="compteur"><div class="lab">Personnes</div><div class="ctl"><button type="button" data-cc="personnes" data-d="-1" aria-label="Moins de personnes">−</button><b id="coutNPersonnes">2</b><button type="button" data-cc="personnes" data-d="1" aria-label="Plus de personnes">+</button></div></div>
+      <div class="compteur"><div class="lab">Autos</div><div class="ctl"><button type="button" data-cc="autos" data-d="-1" aria-label="Moins d'autos">−</button><b id="coutNAutos">1</b><button type="button" data-cc="autos" data-d="1" aria-label="Plus d'autos">+</button></div></div>
+      <div class="compteur"><div class="lab">dont électriques</div><div class="ctl"><button type="button" data-cc="electriques" data-d="-1" aria-label="Moins d'autos électriques">−</button><b id="coutNElectriques">0</b><button type="button" data-cc="electriques" data-d="1" aria-label="Plus d'autos électriques">+</button></div></div>
+    </div>
+    <div id="coutPostes"></div>
+    <div class="grille2">
+      <div><label for="coutPourboire">Pourboire sur le repas (%)</label><input id="coutPourboire" class="champ-num" type="number" min="0" step="1" inputmode="decimal" value="15"></div>
+      <div><label for="coutBudget">Budget par personne (optionnel, $)</label><input id="coutBudget" class="champ-num" type="number" min="0" step="1" inputmode="decimal" placeholder="Ex. 150"></div>
+    </div>
+  </section>
+  <section class="carte" aria-label="Résultat" aria-live="polite">
+    <div class="chiffres">
+      <div><b class="total-gros" id="coutTotal">0,00 $</b><span>total de la sortie</span></div>
+      <div><b class="total-gros" id="coutParPersonne">0,00 $</b><span>par personne</span></div>
+    </div>
+    <p class="note" id="coutResumeGroupe"></p>
+    <p class="note" id="coutBudgetEcart" hidden></p>
+    <div id="coutBarres"></div>
+  </section>
+  <section class="carte" aria-label="Estimations enregistrées">
+    <button type="button" class="plein" id="coutEnregistrer" style="margin-top:0">Enregistrer cette estimation</button>
+    <p class="note" id="coutMessage" role="status"></p>
+    <div id="coutEstimations"></div>
+  </section>
+  <button type="button" class="plein retour-menu" data-vue="menu">← Retour au menu principal</button>
+</section>
 </main>
+
 
 <script>
 (function(){
@@ -319,7 +430,119 @@ function rideSteps(edges){
   }
   return steps;
 }
-function nearestStation(pt){let best=null,bd=1e9;for(const id in ST){const d=hav(pt,stPt(id));if(d<bd){bd=d;best=id}}return{id:best,km:bd,walkKm:bd*1.25,walkMin:bd*1.25/5*60}}
+// Barrière d'eau généralisée pour la marche : une station de descente (et la
+// station « la plus proche » du verdict) doit être sur la même masse terrestre
+// que la destination. Sans ça, la marche finale traversait le fleuve ou une
+// rivière à vol d'oiseau : Saint-Lambert descendait à Île-des-Sœurs (4,7 km
+// par-dessus le fleuve, Longueuil seulement 4e), Boucherville avait
+// Honoré-Beaugrand comme plus proche (6,8 km, autre côté) avec un verdict
+// « loin » au lieu de hors réseau, et l'île Bizard descendait à
+// Sainte-Dorothée (5,4 km par-dessus la rivière des Prairies, sans pont
+// piétonnier). Les îles Sainte-Hélène/Notre-Dame n'étaient qu'un cas
+// particulier (La Ronde semblait à 1,6 km à pied de Papineau).
+// Masses par polygones approximatifs (sommets [lat,lon], généreux côté eau
+// mais arrêtés avant la rive opposée). Ordre de test important : petites
+// îles d'abord, puis Laval et Montréal, puis les deux rives du continent,
+// dont les polygones larges peuvent déborder sous les îles déjà classées.
+// Une masse sans station (île Bizard, île Perrot) ou un point hors de toute
+// masse donne « hors réseau », sans station de marche inventée. L'île Bigras
+// (station REM du même nom, entre Pierrefonds et Sainte-Dorothée) est sa
+// propre masse : sa station ne dessert à pied ni Laval ni Montréal.
+const ILES_JEAN_DRAPEAU=[
+  // île Sainte-Hélène (La Ronde au nord, Biosphère et station au sud)
+  [[45.5285,-73.5385],[45.5280,-73.5320],[45.5200,-73.5275],[45.5130,-73.5275],
+   [45.5085,-73.5310],[45.5085,-73.5380],[45.5130,-73.5410],[45.5190,-73.5405]],
+  // île Notre-Dame (Casino, plage Jean-Doré, circuit Gilles-Villeneuve)
+  [[45.5120,-73.5320],[45.5100,-73.5240],[45.5050,-73.5195],[45.4970,-73.5190],
+   [45.4915,-73.5260],[45.4920,-73.5350],[45.4980,-73.5390],[45.5050,-73.5370],
+   [45.5100,-73.5350]]
+];
+const MASSES=[
+  {id:'jean-drapeau',nom:'îles Sainte-Hélène et Notre-Dame',polys:ILES_JEAN_DRAPEAU},
+  {id:'ile-des-soeurs',nom:'île des Sœurs',polys:[[
+    [45.476,-73.535],[45.472,-73.528],[45.462,-73.530],[45.453,-73.538],
+    [45.453,-73.550],[45.462,-73.556],[45.472,-73.550]]]},
+  {id:'ile-bizard',nom:'île Bizard',polys:[[
+    [45.512,-73.855],[45.505,-73.820],[45.495,-73.812],[45.480,-73.830],
+    [45.472,-73.860],[45.480,-73.895],[45.495,-73.908],[45.508,-73.895]]]},
+  {id:'ile-bigras',nom:'île Bigras',polys:[[
+    [45.523,-73.845],[45.521,-73.865],[45.516,-73.866],[45.515,-73.845]]]},
+  {id:'ile-perrot',nom:'île Perrot',polys:[[
+    [45.408,-73.952],[45.395,-73.938],[45.370,-73.935],[45.345,-73.920],
+    [45.335,-73.945],[45.355,-73.975],[45.380,-73.992],[45.400,-73.985]]]},
+  // Laval (île Jésus) : rive sud sur la rivière des Prairies (Cartier et
+  // Sainte-Dorothée sont collées à la rive), rive nord sur les Mille Îles.
+  {id:'laval',nom:'Laval (île Jésus)',polys:[[
+    [45.522,-73.898],[45.532,-73.875],[45.595,-73.815],[45.625,-73.730],[45.645,-73.615],
+    [45.685,-73.535],[45.690,-73.490],[45.655,-73.545],[45.600,-73.615],
+    [45.565,-73.645],[45.556,-73.680],[45.558,-73.700],[45.538,-73.740],
+    [45.518,-73.850]]]},
+  // Île de Montréal : rive nord (Prairies / lac des Deux Montagnes, cap
+  // Saint-Jacques inclus) d'ouest en est, puis rive sud (fleuve) en retour.
+  {id:'montreal',nom:'île de Montréal',polys:[[
+    [45.412,-73.955],[45.430,-73.925],[45.455,-73.900],[45.480,-73.935],[45.490,-73.915],
+    [45.500,-73.870],[45.505,-73.840],[45.515,-73.800],[45.520,-73.765],
+    [45.535,-73.725],[45.555,-73.675],[45.570,-73.640],[45.595,-73.615],
+    [45.640,-73.565],[45.675,-73.510],[45.705,-73.470],[45.640,-73.500],
+    [45.600,-73.520],[45.560,-73.530],[45.515,-73.545],[45.495,-73.555],
+    [45.460,-73.560],[45.440,-73.590],[45.438,-73.665],[45.448,-73.745],
+    [45.450,-73.815],[45.428,-73.860],[45.412,-73.910],[45.400,-73.945]]]},
+  // Rive-Sud du continent : bord nord le long de la rive sud du fleuve, de
+  // Cornwall à Gaspé, puis grand rectangle vers le sud (Saint-Jean, Chambly
+  // et tout le sud du Québec y sont). Vaudreuil et l'île Perrot restent au
+  // nord de ce bord, donc hors Rive-Sud.
+  {id:'rive-sud',nom:'Rive-Sud',polys:[[
+    [45.040,-74.720],[45.275,-74.130],[45.330,-73.880],[45.395,-73.740],
+    [45.425,-73.675],[45.435,-73.500],[45.455,-73.525],[45.505,-73.530],
+    [45.540,-73.530],[45.605,-73.460],[45.685,-73.445],[45.780,-73.375],
+    [45.855,-73.250],[46.055,-73.120],[46.235,-72.615],[46.355,-72.425],
+    [46.815,-71.175],[46.990,-70.545],[47.845,-69.535],[48.460,-68.525],
+    [48.860,-67.525],[48.840,-64.480],[43.500,-64.500],[43.500,-77.500]]]},
+  // Rive-Nord du continent : bord sud le long du lac des Deux Montagnes
+  // (Vaudreuil-Dorion et Deux-Montagnes inclus), des Mille Îles puis de la
+  // rive nord du fleuve jusqu'à Sept-Îles, puis grand rectangle vers le nord.
+  {id:'rive-nord',nom:'Rive-Nord',polys:[[
+    [45.465,-74.320],[45.450,-74.150],[45.380,-74.050],[45.390,-73.990],
+    [45.505,-73.965],[45.525,-73.915],[45.530,-73.880],[45.555,-73.870],
+    [45.595,-73.840],[45.620,-73.790],[45.675,-73.650],[45.700,-73.550],
+    [45.720,-73.475],[45.755,-73.415],[46.050,-73.170],[46.320,-72.520],
+    [46.780,-71.190],[47.440,-70.510],[48.350,-69.000],[50.200,-66.380],
+    [52.000,-64.500],[52.000,-77.500],[44.000,-77.500]]]}
+];
+function dansPolygone(pt,poly){ // lancer de rayon, x=lon, y=lat
+  let dedans=false;
+  for(let i=0,j=poly.length-1;i<poly.length;j=i++){
+    const yi=poly[i][0],xi=poly[i][1],yj=poly[j][0],xj=poly[j][1];
+    if((yi>pt.lat)!==(yj>pt.lat)&&pt.lon<(xj-xi)*(pt.lat-yi)/(yj-yi)+xi)dedans=!dedans;
+  }
+  return dedans;
+}
+function masseTerre(pt){
+  for(const m of MASSES)if(m.polys.some(poly=>dansPolygone(pt,poly)))return m.id;
+  return null;
+}
+const NOM_MASSE=Object.fromEntries(MASSES.map(m=>[m.id,m.nom]));
+const MASSE_STATION={};
+for(const id in ST)MASSE_STATION[id]=masseTerre(stPt(id));
+// Vrai si la station ne peut pas servir ce point à pied : autre masse
+// terrestre (eau entre les deux), ou point hors de toute masse connue.
+function stationBarriere(id,pt){
+  const m=masseTerre(pt);
+  return !m||MASSE_STATION[id]!==m;
+}
+// Station la plus proche sur la même masse que le point; id null si la masse
+// n'a aucune station (île Bizard, île Perrot...). autreId/autreKm : plus
+// proche toutes masses, seulement pour nommer la station d'en face dans le
+// verdict hors réseau, jamais pour une marche.
+function nearestStation(pt){
+  const masse=masseTerre(pt);let best=null,bd=1e9,autre=null,ad=1e9;
+  for(const id in ST){const d=hav(pt,stPt(id));
+    if(d<ad){ad=d;autre=id}
+    if(MASSE_STATION[id]!==masse)continue;
+    if(d<bd){bd=d;best=id}}
+  if(!best)return{id:null,km:Infinity,walkKm:Infinity,walkMin:Infinity,masse,autreId:autre,autreKm:ad};
+  return{id:best,km:bd,walkKm:bd*1.25,walkMin:bd*1.25/5*60,masse,autreId:autre,autreKm:ad};
+}
 function busFinal(alightId,dest,walkMinutes){
   const a=stPt(alightId);let best=null;
   for(const[route,rname,head,ids,dur] of BUS.routes){
@@ -342,11 +565,29 @@ async function osrmTable(origin,pts){
   }catch(e){}
   return pts.map(p=>{const km=hav(origin,p)*1.3;return{km,min:km/65*60*driveFactor(km),estimated:true}});
 }
+// Centres commerciaux de banlieue au stationnement général gratuit vérifié
+// (sources officielles consultées 2026-12-23 : mailchamplain.ca, quartierdix30.com,
+// shops.cadillacfairview.com, tourisme Laval, Bonjour Québec). L'estimation générique
+// par distance au centre-ville ne doit pas leur inventer un prix. Note Mail Champlain :
+// seules ~200 places réservées aux abonnements navetteurs REM sont payantes.
+const STATIONNEMENT_GRATUIT=[
+  {nom:'Mail Champlain',lat:45.4655,lon:-73.4775},
+  {nom:'Galeries d\'Anjou',lat:45.5950,lon:-73.5650},
+  {nom:'CF Carrefour Laval',lat:45.5640,lon:-73.7440},
+  {nom:'Quartier DIX30',lat:45.4450,lon:-73.4350},
+  {nom:'CF Fairview Pointe-Claire',lat:45.4610,lon:-73.8250},
+  {nom:'Promenades St-Bruno',lat:45.5053,lon:-73.3783}
+];
+function lieuStationnementGratuit(dest){
+  const n=normTxt(dest.name||'');
+  return STATIONNEMENT_GRATUIT.find(l=>n.includes(normTxt(l.nom).replace(/^cf /,''))||hav(dest,l)<=0.9)||null;
+}
 async function destParkings(dest){
+  const gratuit=lieuStationnementGratuit(dest);
   const d=0.02,view=[dest.lon-d,dest.lat+d,dest.lon+d,dest.lat-d].join(',');
   try{
     const qs=['stationnement','parking'];let j=[];
-    for(const q of qs){const u='https://nominatim.openstreetmap.org/search?format=jsonv2&limit=30&extratags=1&bounded=1&viewbox='+view+'&q='+encodeURIComponent(q);
+    for(const q of qs){const u='https://nominatim.openstreetmap.org/search?format=jsonv2&limit=50&extratags=1&bounded=1&viewbox='+view+'&q='+encodeURIComponent(q);
       const r=await fetch(u);if(r.ok)j=j.concat(await r.json());}
     const out=[];
     for(const x of j){if(x.type!=='parking')continue;const acc=x.extratags&&x.extratags.access;if(acc==='private'||acc==='customers')continue;const p={lat:+x.lat,lon:+x.lon};
@@ -354,15 +595,16 @@ async function destParkings(dest){
       const centre=hav(dest,{lat:45.5017,lon:-73.5673});
       let price=centre<2.5?25:centre<6?15:centre<12?7:0;
       const fee=x.extratags&&x.extratags.fee;
-      if(fee==='no')price=0;
+      if(fee==='no'||gratuit)price=0;
       const kind=x.extratags&&(x.extratags.parking==='underground'?'souterrain':x.extratags.parking==='multi-storey'?'étagé':'extérieur');
-      out.push({name:(x.name||(x.extratags&&x.extratags.operator?'Stationnement '+x.extratags.operator:'Stationnement')),lat:p.lat,lon:p.lon,walkKm:wk,walkMin:wk/5*60,price,fee:fee==='no'?'gratuit':fee==='yes'?'payant':null,kind});
+      out.push({name:(x.name||(x.extratags&&x.extratags.operator?'Stationnement '+x.extratags.operator:'Stationnement')),lat:p.lat,lon:p.lon,walkKm:wk,walkMin:wk/5*60,price,fee:(fee==='no'||gratuit)?'gratuit':fee==='yes'?'payant':null,kind});
     }
     out.sort((a,b)=>a.walkKm-b.walkKm);
     const seen=new Set(),res=[];
     for(const p of out){const k=p.name+'|'+p.lat.toFixed(3);if(seen.has(k))continue;seen.add(k);res.push(p);if(res.length>=5)break}
+    if(gratuit&&!res.length)res.push({name:'Stationnement '+gratuit.nom,lat:dest.lat,lon:dest.lon,walkKm:0.1,walkMin:1.2,price:0,fee:'gratuit',kind:'extérieur'});
     return res;
-  }catch(e){return[]}
+  }catch(e){return gratuit?[{name:'Stationnement '+gratuit.nom,lat:dest.lat,lon:dest.lon,walkKm:0.1,walkMin:1.2,price:0,fee:'gratuit',kind:'extérieur'}]:[]}
 }
 function energyCost(kmRound,opts){const e=Math.min(opts.electriques,opts.autos),g=opts.autos-e;return kmRound/100*(g*GAS+e*ELEC)}
 function gmaps(from,to,mode){return 'https://www.google.com/maps/dir/?api=1&origin='+from.lat+','+from.lon+'&destination='+to.lat+','+to.lon+'&travelmode='+(mode||'driving')}
@@ -370,10 +612,18 @@ function gmaps(from,to,mode){return 'https://www.google.com/maps/dir/?api=1&orig
 async function computePlan(origin,dest,opts){
   opts=Object.assign({personnes:1,autos:1,electriques:0},opts||{});
   const nearDest=nearestStation(dest),nearOrig=nearestStation(origin);
-  const verdict=nearDest.walkKm>10?{kind:'hors',station:ST[nearDest.id][0],km:nearDest.km}
+  const verdict=!nearDest.id||nearDest.walkKm>10?{kind:'hors',station:ST[nearDest.id||nearDest.autreId][0],km:nearDest.id?nearDest.km:nearDest.autreKm,sansStation:!nearDest.id,masseNom:nearDest.masse?NOM_MASSE[nearDest.masse]:null}
     :{kind:nearDest.walkKm<=0.6?'station':nearDest.walkKm<=2?'proche':'loin',station:ST[nearDest.id][0],km:nearDest.km,walkKm:nearDest.walkKm,walkMin:nearDest.walkMin};
   // candidats stationnements : 8 plus proches à vol d'oiseau + destination (auto)
   const cand=PARKINGS.map(p=>({p,d:hav(origin,stPt(p[0]))})).sort((a,b)=>a.d-b.d).slice(0,8);
+  // + les stationnements situes sur une ligne qui dessert la station la plus
+  // proche de la destination (ex. Longueuil, terminus de la jaune pour
+  // Jean-Drapeau / La Ronde) : ils ne doivent pas etre ecartes par le tri
+  // par distance au depart.
+  if(nearDest.walkKm<=10){
+    const lignesDest=new Set(LINES.filter(l=>l.stops.includes(nearDest.id)).flatMap(l=>l.stops));
+    for(const p of PARKINGS)if(lignesDest.has(p[0])&&!cand.some(c=>c.p[0]===p[0]))cand.push({p,d:hav(origin,stPt(p[0]))});
+  }
   const drives=await osrmTable(origin,[...cand.map(c=>stPt(c.p[0])),dest]);
   const driveDest=drives[drives.length-1];
   const parkDest=await destParkings(dest);
@@ -385,8 +635,8 @@ async function computePlan(origin,dest,opts){
       const[stationId,area,free,total,mand,opt]=c.p;const drv=drives[i];
       const dij=dijkstra(stationId);
       let best=null;
-      for(const id in ST){const wk=walkKm(stPt(id),dest);if(wk>6)continue;
-        const pth=pathTo(dij,stationId,id);if(!pth)continue;
+      for(const id in ST){if(id===stationId||stationBarriere(id,dest))continue;const wk=walkKm(stPt(id),dest);if(wk>6)continue;
+        const pth=pathTo(dij,stationId,id);if(!pth||!pth.edges.length)continue;
         const wm=wk/5*60;let fin=wm,bus=null,note=null;
         if(wk>1){bus=busFinal(id,dest,wm);if(bus)fin=bus.total;
           else note='Destination à '+fmtKm(wk)+' à pied de la station '+ST[id][0]+' et aucun autobus STM répertorié ne bat la marche sur ce bout (STL, exo et RTL non couverts en détail).';}
@@ -408,7 +658,7 @@ async function computePlan(origin,dest,opts){
     // marche + transport si départ près d'une station
     if(nearOrig.walkKm<=2.5){
       const dij=dijkstra(nearOrig.id);let best=null;
-      for(const id in ST){const wk=walkKm(stPt(id),dest);if(wk>6)continue;const pth=pathTo(dij,nearOrig.id,id);if(!pth)continue;
+      for(const id in ST){if(id===nearOrig.id||stationBarriere(id,dest))continue;const wk=walkKm(stPt(id),dest);if(wk>6)continue;const pth=pathTo(dij,nearOrig.id,id);if(!pth||!pth.edges.length)continue;
         const wm=wk/5*60;let fin=wm,bus=null,note=null;
         if(wk>1){bus=busFinal(id,dest,wm);if(bus)fin=bus.total;else note='Destination à '+fmtKm(wk)+' à pied de la station '+ST[id][0]+' et aucun autobus STM répertorié ne bat la marche sur ce bout (STL, exo et RTL non couverts en détail).';}
         const totalMin=nearOrig.walkMin+3+pth.minutes+fin;
@@ -426,7 +676,9 @@ async function computePlan(origin,dest,opts){
     options.length=0;options.push(...keep);
   }
   // auto seulement
-  const nearPark=parkDest[0]||null;
+  // lot retenu : le moins cher a quelques minutes de marche du plus pres
+  // (evite qu un petit lot payant d abonnement, ex. Mail Champlain, impose son prix)
+  const nearPark=parkDest.length?parkDest.filter(x=>x.walkMin<=parkDest[0].walkMin+5).sort((a,b)=>a.price-b.price||a.walkMin-b.walkMin)[0]:null;
   const carWalk=nearPark?nearPark.walkMin:0;
   const carEnergy=energyCost(driveDest.km*2,opts);
   const carParkPrice=nearPark?nearPark.price*opts.autos:0;
@@ -653,10 +905,38 @@ function resumeHtml(o){
   if(o.kind==='taxi')return fmtKm(o.drive.km)+' porte à porte, aller simple ≈ '+fmt$(o.oneWay);
   return o.from+' → '+o.to;
 }
+
+function pontInfo(plan){
+  const{ranked}=rankOptions(plan,tri);
+  const o=ranked[0]||plan.car,opts=plan.opts;
+  const info={kind:o.kind,nom:dest?dest.name:'',personnes:opts.personnes,autos:opts.autos,electriques:opts.electriques||0,
+    transport:{montant:0,mode:'personne'},stationnement:{montant:0,mode:'auto'},
+    essence:{montant:0,mode:'auto'},note:''};
+  if(o.kind==='transit'||o.kind==='marche'){
+    info.transport.montant=o.fare[1];
+    info.essence.montant=Math.round((o.energy||0)/Math.max(1,opts.autos)*100)/100;
+    if(o.kind==='transit'&&o.mand){info.stationnement.montant=o.mand;
+      info.note='Repris de l\'itinéraire : '+o.fare[2]+' aller-retour par personne et stationnement payant obligatoire à '+ST[o.boarding][0]+', par auto, et énergie auto aller-retour par auto au poste Essence.';}
+    else if(o.kind==='transit'&&o.opt){info.note='Repris de l\'itinéraire : '+o.fare[2]+' aller-retour par personne. Stationnement à '+ST[o.boarding][0]+' mis à 0 $ (gratuit premier arrivé; réservé ≈ '+fmt$(o.opt)+' par auto si tu préfères le garantir). Énergie auto aller-retour par auto au poste Essence.';}
+    else info.note='Repris de l\'itinéraire : '+o.fare[2]+' aller-retour par personne; aucun stationnement payant pour cette option'+(info.essence.montant>0?', énergie auto aller-retour par auto au poste Essence':'')+'.';
+  }else if(o.kind==='auto'){
+    info.stationnement.montant=o.nearPark?o.nearPark.price:0;
+    info.essence.montant=Math.round(o.energy/Math.max(1,opts.autos)*100)/100;
+    info.note='Repris de l\'itinéraire (auto seulement, première option classée) : stationnement à destination par auto et énergie aller-retour par auto. Aucun titre de transport, pour ne pas compter double.';
+  }else if(o.kind==='taxi'){
+    info.transport={montant:Math.round(o.costMin*100)/100,mode:'total'};
+    info.note='Repris de l\'itinéraire (taxi / Uber, première option classée) : aller-retour approximatif pour le groupe, taxes incluses, au poste Transport en mode total. Stationnement et essence à 0 $.';
+  }else{
+    info.transport.montant=Math.round(2*o.oneWay/Math.max(1,opts.personnes)*100)/100;
+    info.note='Repris de l\'itinéraire ('+o.title+', première option classée) : billet aller-retour estimé par personne au poste Transport. Accès aux gares/terminus, stationnement et essence non repris.';
+  }
+  return info;
+}
 function render(plan){
   lastPlan=plan;const{ranked,carAdv,after}=rankOptions(plan,tri);
   const v=plan.verdict;let h='<section class="carte verdict">';
-  if(v.kind==='hors')h+='<b>Non — c\'est hors du réseau métro/REM.</b> La station la plus proche ('+esc(v.station)+') est à '+fmtKm(v.km)+' de ta destination. Compare le train, l\'autobus et l\'auto ci-dessous.';
+  if(v.kind==='hors'&&v.sansStation)h+='<b>Non — c\'est hors du réseau métro/REM.</b> Aucune station ne se trouve sur la même masse terrestre que ta destination'+(v.masseNom?' ('+esc(v.masseNom)+')':'')+'; la station la plus proche ('+esc(v.station)+') est à '+fmtKm(v.km)+', de l\'autre côté de l\'eau — pas à distance de marche. Compare le train, l\'autobus et l\'auto ci-dessous.';
+  else if(v.kind==='hors')h+='<b>Non — c\'est hors du réseau métro/REM.</b> La station la plus proche ('+esc(v.station)+') est à '+fmtKm(v.km)+' de ta destination. Compare le train, l\'autobus et l\'auto ci-dessous.';
   else if(v.kind==='station')h+='<b>Oui — accessible en métro/REM.</b> Station '+esc(v.station)+' à '+fmtMin(v.walkMin)+' à pied de ta destination.';
   else if(v.kind==='proche')h+='<b>Oui, à proximité.</b> Station '+esc(v.station)+' à '+fmtKm(v.walkKm)+' ('+fmtMin(v.walkMin)+' à pied) de ta destination.';
   else h+='<b>Pas directement.</b> La station la plus proche ('+esc(v.station)+') est à '+fmtKm(v.walkKm)+' à pied de ta destination; l\'autobus du dernier bout est inclus quand il bat la marche.';
@@ -673,12 +953,14 @@ function render(plan){
   ranked.forEach((o,i)=>{h+=card(o,i===0?(tri==='cout'?'Moins cher':'Meilleur temps'):null)});
   after.forEach(o=>{h+=card(o,'Comparaison')});
   h+=card(plan.taxi,null);
+  h+='<section class="carte"><button type="button" class="plein" id="pontCout" style="margin-top:0">Estimer le coût complet de cette sortie</button><p class="note">Reprend la destination, les personnes/autos et le transport + stationnement de la première option classée ci-dessus, puis ouvre le calculateur Coût d\'une sortie.</p></section>';
   $('resultats').innerHTML=h;
   document.querySelectorAll('.opt .detbtn').forEach(b=>b.onclick=()=>{
     const cardEl=b.closest('.opt'),was=cardEl.classList.contains('ouvert');
     document.querySelectorAll('.opt.ouvert').forEach(c=>{c.classList.remove('ouvert');c.querySelector('.detbtn').textContent='Détails'});
     if(!was){cardEl.classList.add('ouvert');b.textContent='Masquer les détails'}
   });
+  const pont=$('pontCout');if(pont)pont.onclick=()=>{if(window.appliquerPont)window.appliquerPont(pontInfo(lastPlan))};
 }
 async function lancer(){
   const etat=$('etat');
@@ -728,7 +1010,332 @@ if(typeof document!=='undefined'&&$('go')){
     }).catch(()=>{});
   }
 }
-globalThis.ITIN={computePlan,rankOptions,nearestStation,trierParDistance,pointRef,DATA};
+globalThis.ITIN={computePlan,rankOptions,nearestStation,masseTerre,stationBarriere,trierParDistance,pointRef,DATA,pontInfo,compteurs};
+</script>
+<script>
+"use strict";
+/* === MENU PRINCIPAL + COÛT D'UNE SORTIE (parité version Muse, 2026-12-23) === */
+(function(){
+const $c=id=>document.getElementById(id);
+const escC=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmtC=v=>v.toFixed(2).replace('.',',')+' $';
+const TAXES=0.14975; // TPS 5 % + TVQ 9,975 %
+const arrondi=v=>Math.round(v*100)/100;
+const POSTES=[
+ {id:'billets',nom:'Billets',mode:'personne',taxable:true},
+ {id:'frais',nom:'Frais de service',mode:'personne',taxable:true},
+ {id:'repas',nom:'Repas',mode:'personne',taxable:true},
+ {id:'boissons',nom:'Boissons',mode:'personne',taxable:true},
+ {id:'transport',nom:'Transport',aide:'titre aller-retour, taxi…',mode:'personne',taxable:false},
+ {id:'stationnement',nom:'Stationnement',mode:'auto',taxable:false},
+ {id:'essence',nom:'Essence / énergie',mode:'auto',taxable:false}
+];
+const MODES=[['personne','par personne'],['auto','par auto'],['total','total']];
+/* Fonction de calcul pure (testable hors navigateur) :
+   etat = {personnes,autos,pourboirePct,budget,postes:{id:{montant,mode,taxable}}}
+   Pourboire sur la base du repas avant taxes, jamais taxé, inclus dans la
+   ligne Repas. Taxes arrondies au cent par poste. */
+function calculerSortie(etat){
+  const personnes=Math.max(1,etat.personnes||1),autos=Math.max(1,etat.autos||1);
+  const lignes=POSTES.map(def=>{
+    const p=(etat.postes&&etat.postes[def.id])||{};
+    const montant=Math.max(0,+p.montant||0);
+    const mult=p.mode==='auto'?autos:p.mode==='total'?1:personnes;
+    const base=arrondi(montant*mult);
+    const taxes=p.taxable?arrondi(base*TAXES):0;
+    const pourboire=def.id==='repas'?arrondi(base*Math.max(0,+etat.pourboirePct||0)/100):0;
+    return{id:def.id,nom:def.nom,base,taxes,pourboire,total:arrondi(base+taxes+pourboire)};
+  });
+  const total=arrondi(lignes.reduce((a,l)=>a+l.total,0));
+  const parPersonne=arrondi(total/personnes);
+  const budget=+etat.budget>0?+etat.budget:null;
+  return{lignes,total,parPersonne,budget,
+    ecartBudget:budget===null?null:arrondi(budget-parPersonne)};
+}
+/* Liaison itinéraire -> postes du calculateur (fonctions pures, testables).
+   Option = objet du plan (transit, marche, train, bus-inter, auto).
+   Transport en $ par personne (titre/billet aller-retour), stationnement et
+   essence en $ par auto. */
+const fmtDuree=m=>{m=Math.round(m);return m<60?m+' min':Math.floor(m/60)+' h '+String(m%60).padStart(2,'0')};
+const COUT_GAS=12.40,COUT_ELEC=2.56; /* $/100 km, memes tarifs que l'itineraire */
+function energieParAuto(o,opts){
+  const autos=Math.max(1,(opts&&opts.autos)||1);
+  const elec=Math.min(autos,Math.max(0,(opts&&opts.electriques)||0));
+  if(o.drive&&isFinite(o.drive.km))
+    return arrondi(o.drive.km*2/100*((autos-elec)*COUT_GAS+elec*COUT_ELEC)/autos);
+  return arrondi((o.energy||0)/autos);
+}
+function postesDepuisOption(o,opts){
+  const personnes=Math.max(1,(opts&&opts.personnes)||1),autos=Math.max(1,(opts&&opts.autos)||1);
+  const r={transport:{montant:0,mode:'personne'},stationnement:{montant:0,mode:'auto'},
+    essence:{montant:0,mode:'auto'},note:''};
+  if(o.kind==='transit'||o.kind==='marche'){
+    r.transport.montant=arrondi(o.fare[1]);
+    r.essence.montant=energieParAuto(o,opts);
+    if(o.kind==='transit'&&o.mand){r.stationnement.montant=arrondi(o.mand);
+      r.note='Option liée : '+o.fare[2]+' aller-retour par personne, stationnement payant obligatoire par auto et énergie auto aller-retour par auto.';}
+    else if(o.kind==='transit'&&o.opt){r.note='Option liée : '+o.fare[2]+' aller-retour par personne et énergie auto par auto. Stationnement mis à 0 $ (gratuit premier arrivé; réservé ≈ '+fmtC(o.opt)+' par auto si tu préfères le garantir).';}
+    else r.note='Option liée : '+o.fare[2]+' aller-retour par personne; aucun stationnement payant pour cette option'+(r.essence.montant>0?', énergie auto aller-retour par auto':'')+'.';
+  }else if(o.kind==='auto'){
+    r.stationnement.montant=arrondi(o.nearPark?o.nearPark.price:0);
+    r.essence.montant=energieParAuto(o,opts);
+    r.note='Option liée (auto seulement) : stationnement à destination par auto et énergie aller-retour par auto. Aucun titre de transport, pour ne pas compter double.';
+  }else{ /* train / autobus interurbain */
+    r.transport.montant=arrondi(2*o.oneWay/personnes);
+    r.note='Option liée ('+o.title+') : billet aller-retour estimé par personne au poste Transport. Accès aux gares/terminus, stationnement et essence non repris.';
+  }
+  return r;
+}
+function libelleOptionLien(o,opts){
+  const p=postesDepuisOption(o,opts);
+  const motEnergie=(opts&&opts.electriques)>0?'essence/recharge':'essence';
+  const prix=o.kind==='auto'
+    ?'stationnement '+fmtC(p.stationnement.montant)+'/auto · '+motEnergie+' '+fmtC(p.essence.montant)+'/auto'
+    :'titre aller-retour '+fmtC(p.transport.montant)+'/personne · stationnement '+fmtC(p.stationnement.montant)+'/auto'
+      +(p.essence.montant>0?' · '+motEnergie+' '+fmtC(p.essence.montant)+'/auto':'');
+  return o.title+' — '+fmtDuree(o.totalMin)+' · '+prix;
+}
+globalThis.COUT_SORTIE={calculerSortie,POSTES,TAXES,postesDepuisOption,libelleOptionLien,energieParAuto};
+if(typeof document==='undefined'||!$c('vueCout'))return;
+
+/* --- navigation menu / outils (hash #menu, #itineraire, #cout) --- */
+const VUES={menu:'vueMenu',itineraire:'vueItineraire',cout:'vueCout'};
+function montrer(vue){
+  if(!VUES[vue])vue='menu';
+  for(const k in VUES)$c(VUES[k]).hidden=k!==vue;
+  $c('barreNav').hidden=vue==='menu';
+  $c('barreNav').querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.vue===vue));
+  if(vue==='cout'){if(typeof rendreLienTrajets==='function')rendreLienTrajets();try{synchroniserDepuisItineraire()}catch(e){}}
+  window.scrollTo(0,0);
+}
+function allerA(vue){
+  if(location.hash==='#'+vue)montrer(vue);else location.hash=vue;
+}
+document.querySelectorAll('[data-vue]').forEach(b=>b.onclick=()=>allerA(b.dataset.vue));
+window.addEventListener('hashchange',()=>montrer(location.hash.slice(1)));
+montrer(location.hash.slice(1));
+
+/* --- état du calculateur --- */
+const etat={personnes:2,autos:1,electriques:0,postes:{}};
+let elecPartageConnu=(globalThis.ITIN&&ITIN.compteurs)?ITIN.compteurs.electriques||0:0;
+etat.electriques=Math.min(etat.autos,elecPartageConnu);
+let calculateurPret=false;
+function pousserElectriquesPartage(){
+  elecPartageConnu=etat.electriques;
+  if(globalThis.ITIN&&ITIN.compteurs){
+    ITIN.compteurs.electriques=etat.electriques;
+    if(ITIN.compteurs.autos<etat.electriques)ITIN.compteurs.autos=etat.electriques;
+    const ne=document.getElementById('nElectriques');if(ne)ne.textContent=ITIN.compteurs.electriques;
+    const na=document.getElementById('nAutos');if(na)na.textContent=ITIN.compteurs.autos;
+  }
+}
+function synchroniserDepuisItineraire(){
+  if(!calculateurPret||!globalThis.ITIN||!ITIN.compteurs)return;
+  const v=ITIN.compteurs.electriques||0;
+  if(v===elecPartageConnu)return;
+  etat.electriques=v;
+  if(etat.autos<etat.electriques)etat.autos=etat.electriques;
+  elecPartageConnu=v;
+  if(lienOptions.length)rafraichirOptionsLien();
+  recalculer();
+}
+POSTES.forEach(d=>etat.postes[d.id]={montant:'',mode:d.mode,taxable:d.taxable});
+$c('coutPostes').innerHTML=POSTES.map(d=>
+ '<div class="poste" data-poste="'+d.id+'">'
+ +'<div class="nom">'+escC(d.nom)+(d.aide?'<small>'+escC(d.aide)+'</small>':'')+'</div>'
+ +'<input type="number" min="0" step="0.01" inputmode="decimal" placeholder="0,00 $" aria-label="Montant : '+escC(d.nom)+'">'
+ +'<div class="options"><select aria-label="Mode de calcul : '+escC(d.nom)+'">'
+ +MODES.map(m=>'<option value="'+m[0]+'"'+(m[0]===d.mode?' selected':'')+'>'+m[1]+'</option>').join('')
+ +'</select><label class="tax"><input type="checkbox"'+(d.taxable?' checked':'')+'> taxable</label>'
+ +'<span class="ligne-total" data-total></span></div></div>').join('');
+function lireEtat(){
+  document.querySelectorAll('#coutPostes .poste').forEach(el=>{
+    const p=etat.postes[el.dataset.poste];
+    p.montant=el.querySelector('input[type=number]').value;
+    p.mode=el.querySelector('select').value;
+    p.taxable=el.querySelector('input[type=checkbox]').checked;
+  });
+  return{personnes:etat.personnes,autos:etat.autos,electriques:etat.electriques,
+    pourboirePct:$c('coutPourboire').value,budget:$c('coutBudget').value,
+    postes:JSON.parse(JSON.stringify(etat.postes))};
+}
+function recalculer(){
+  $c('coutNPersonnes').textContent=etat.personnes;
+  $c('coutNAutos').textContent=etat.autos;
+  $c('coutNElectriques').textContent=etat.electriques;
+  $c('coutResumeGroupe').textContent=etat.personnes+(etat.personnes>1?' personnes':' personne')
+    +' · '+etat.autos+(etat.autos>1?' autos':' auto')
+    +(etat.electriques>0?' (dont '+etat.electriques+' électrique'+(etat.electriques>1?'s':'')+')':'');
+  const r=calculerSortie(lireEtat());
+  document.querySelectorAll('#coutPostes .poste').forEach(el=>{
+    const l=r.lignes.find(x=>x.id===el.dataset.poste);
+    el.querySelector('[data-total]').textContent=l.total>0?fmtC(l.total):'';
+  });
+  $c('coutTotal').textContent=fmtC(r.total);
+  $c('coutParPersonne').textContent=fmtC(r.parPersonne);
+  const ec=$c('coutBudgetEcart');
+  if(r.ecartBudget===null)ec.hidden=true;
+  else{ec.hidden=false;
+    ec.textContent=r.ecartBudget>=0
+      ?'Sous le budget de '+fmtC(r.ecartBudget)+' par personne (budget '+fmtC(r.budget)+').'
+      :'Au-dessus du budget de '+fmtC(-r.ecartBudget)+' par personne (budget '+fmtC(r.budget)+').';}
+  const actives=r.lignes.filter(l=>l.total>0);
+  $c('coutBarres').innerHTML=actives.length?actives.map(l=>{
+    const pct=r.total>0?Math.round(l.total/r.total*1000)/10:0;
+    const detail=[l.taxes?'taxes '+fmtC(l.taxes):'',l.pourboire?'pourboire '+fmtC(l.pourboire):''].filter(Boolean).join(' · ');
+    return '<div class="barre-ligne"><span>'+escC(l.nom)+' · '+String(pct).replace('.',',')+' %'+(detail?' <small class="note">('+detail+')</small>':'')+'</span><b>'+fmtC(l.total)+'</b>'
+      +'<div class="piste"><div class="remplissage" style="width:'+pct+'%"></div></div></div>';
+  }).join(''):'<p class="note">Entre un montant pour voir la répartition.</p>';
+  return r;
+}
+document.querySelectorAll('[data-cc]').forEach(b=>b.onclick=()=>{
+  const d=+b.dataset.d;
+  if(b.dataset.cc==='personnes')etat.personnes=Math.min(20,Math.max(1,etat.personnes+d));
+  else if(b.dataset.cc==='autos')etat.autos=Math.min(10,Math.max(1,etat.autos+d));
+  etat.electriques=Math.min(etat.autos,Math.max(0,etat.electriques+(b.dataset.cc==='electriques'?d:0)));
+  pousserElectriquesPartage();
+  if(lienOptions.length)rafraichirOptionsLien();
+  recalculer();
+});
+['coutPourboire','coutBudget'].forEach(id=>$c(id).addEventListener('input',recalculer));
+$c('coutPostes').addEventListener('input',recalculer);
+$c('coutPostes').addEventListener('change',recalculer);
+
+/* --- estimations enregistrées (localStorage seulement) --- */
+const CLE='itineraire_sorties';
+function estimations(){try{const v=JSON.parse(localStorage.getItem(CLE)||'[]');return Array.isArray(v)?v:[]}catch(e){return[]}}
+function sauverEstimations(liste){try{localStorage.setItem(CLE,JSON.stringify(liste))}catch(e){}}
+function rendreEstimations(){
+  const liste=estimations(),box=$c('coutEstimations');
+  box.innerHTML=liste.length?liste.map((e,i)=>{
+    const r=calculerSortie(e.etat);
+    return '<div class="estime"><div class="infos">'+escC(e.nom)
+      +'<small>'+fmtC(r.total)+' au total · '+fmtC(r.parPersonne)+' par personne · '+e.etat.personnes+' pers. · '+(e.etat.autos||1)+' auto'+((e.etat.autos||1)>1?'s':'')+((e.etat.electriques||0)>0?' (dont '+e.etat.electriques+' électrique'+(e.etat.electriques>1?'s':'')+')':'')+'</small></div>'
+      +'<button type="button" class="act" data-rouvrir="'+i+'">Rouvrir</button>'
+      +'<button type="button" class="act" data-supprimer="'+i+'" aria-label="Supprimer cette estimation">✕</button></div>';
+  }).join(''):'<p class="note">Aucune estimation enregistrée pour le moment.</p>';
+  box.querySelectorAll('[data-rouvrir]').forEach(b=>b.onclick=()=>appliquerEstimation(liste[+b.dataset.rouvrir]));
+  box.querySelectorAll('[data-supprimer]').forEach(b=>b.onclick=()=>{
+    const l=estimations();l.splice(+b.dataset.supprimer,1);sauverEstimations(l);rendreEstimations();
+    $c('coutMessage').textContent='Estimation supprimée.';
+  });
+}
+function appliquerEstimation(e){
+  if(!e)return;
+  $c('coutNom').value=e.nom||'';
+  etat.personnes=Math.min(20,Math.max(1,e.etat.personnes||2));
+  etat.autos=Math.min(10,Math.max(1,e.etat.autos||1));
+  etat.electriques=Math.min(etat.autos,Math.max(0,e.etat.electriques||0));
+  pousserElectriquesPartage();
+  $c('coutPourboire').value=e.etat.pourboirePct===''||e.etat.pourboirePct==null?15:e.etat.pourboirePct;
+  $c('coutBudget').value=e.etat.budget||'';
+  POSTES.forEach(d=>{
+    const p=(e.etat.postes||{})[d.id]||{montant:'',mode:d.mode,taxable:d.taxable};
+    etat.postes[d.id]={montant:p.montant,mode:p.mode,taxable:!!p.taxable};
+    const el=document.querySelector('#coutPostes .poste[data-poste="'+d.id+'"]');
+    el.querySelector('input[type=number]').value=p.montant;
+    el.querySelector('select').value=p.mode;
+    el.querySelector('input[type=checkbox]').checked=!!p.taxable;
+  });
+  $c('coutPontNote').hidden=true;
+  recalculer();window.scrollTo(0,0);
+}
+$c('coutEnregistrer').onclick=()=>{
+  const nom=$c('coutNom').value.trim();
+  if(!nom){$c('coutMessage').innerHTML='<span class="erreur">Donne un nom à la sortie avant de l\'enregistrer.</span>';$c('coutNom').focus();return}
+  const liste=estimations();
+  liste.unshift({nom,etat:lireEtat()});
+  sauverEstimations(liste.slice(0,30));rendreEstimations();
+  $c('coutMessage').textContent='Estimation « '+nom+' » enregistrée dans ce navigateur.';
+};
+
+/* --- pont itinéraire → calculateur (appelé par le bouton des résultats) --- */
+function poserPoste(id,val){
+  const el=document.querySelector('#coutPostes .poste[data-poste="'+id+'"]');
+  el.querySelector('input[type=number]').value=val.montant>0?val.montant:'';
+  el.querySelector('select').value=val.mode;
+  el.querySelector('input[type=checkbox]').checked=false;
+}
+window.appliquerPont=function(info){
+  if(!info)return;
+  if(info.nom)$c('coutNom').value=info.nom;
+  etat.personnes=Math.min(20,Math.max(1,info.personnes||2));
+  etat.autos=Math.min(10,Math.max(1,info.autos||1));
+  etat.electriques=Math.min(etat.autos,Math.max(0,info.electriques||0));
+  pousserElectriquesPartage();
+  poserPoste('transport',info.transport);
+  poserPoste('stationnement',info.stationnement);
+  poserPoste('essence',info.essence);
+  const note=$c('coutPontNote');
+  note.textContent=info.note||'';note.hidden=!info.note;
+  recalculer();allerA('cout');
+};
+/* --- liaison : trajets récents (localStorage du visiteur) -> options --- */
+let lienOptions=[],lienTrajetChoisi=null;
+function trajetsRecentsLien(){
+  try{const r=JSON.parse(localStorage.getItem('itin-recents')||'[]');
+    return Array.isArray(r)?r.filter(x=>x&&x.o&&x.d&&x.o.name&&x.d.name
+      &&isFinite(x.o.lat)&&isFinite(x.o.lon)&&isFinite(x.d.lat)&&isFinite(x.d.lon)):[];
+  }catch(e){return[]}
+}
+function rendreLienTrajets(){
+  const sel=$c('lienTrajet');if(!sel)return;
+  const actuel=sel.value,recents=trajetsRecentsLien();
+  sel.innerHTML='<option value="">'+(recents.length?'— Choisir un trajet récent —':'— Aucun trajet récent pour le moment —')+'</option>'
+    +recents.map((x,i)=>'<option value="'+i+'">'+escC(x.o.name)+' → '+escC(x.d.name)+'</option>').join('');
+  if(actuel!==''&&recents[+actuel])sel.value=actuel;
+}
+function appliquerOptionLien(i){
+  const o=lienOptions[i];if(!o||!lienTrajetChoisi)return;
+  const p=postesDepuisOption(o,{personnes:etat.personnes,autos:etat.autos,electriques:etat.electriques});
+  if(lienTrajetChoisi.d.name)$c('coutNom').value=lienTrajetChoisi.d.name;
+  poserPoste('transport',p.transport);
+  poserPoste('stationnement',p.stationnement);
+  poserPoste('essence',p.essence);
+  const note=$c('lienNote');note.textContent=p.note;note.hidden=!p.note;
+  $c('coutPontNote').hidden=true;
+  recalculer();
+}
+async function choisirTrajetLien(){
+  const sel=$c('lienTrajet'),note=$c('lienNote');
+  if(sel.value===''){lienOptions=[];lienTrajetChoisi=null;
+    $c('lienOptionsBloc').hidden=true;note.hidden=true;return}
+  lienTrajetChoisi=trajetsRecentsLien()[+sel.value];
+  if(!lienTrajetChoisi)return;
+  sel.disabled=true;$c('lienOption').disabled=true;
+  note.textContent='Calcul des options de transport…';note.hidden=false;
+  try{
+    const plan=await globalThis.ITIN.computePlan(lienTrajetChoisi.o,lienTrajetChoisi.d,
+      {personnes:etat.personnes,autos:etat.autos,electriques:etat.electriques});
+    lienOptions=[...plan.options,...plan.inter,plan.car]
+      .sort((a,b)=>a.totalMin-b.totalMin);
+    $c('lienOption').innerHTML=lienOptions.map((o,i)=>
+      '<option value="'+i+'">'+escC(libelleOptionLien(o,{personnes:etat.personnes,autos:etat.autos,electriques:etat.electriques}))+'</option>').join('');
+    $c('lienOptionsBloc').hidden=false;
+    $c('lienOption').value='0';
+    appliquerOptionLien(0); /* la plus rapide, d'emblée */
+  }catch(e){
+    lienOptions=[];$c('lienOptionsBloc').hidden=true;
+    note.textContent='Le calcul des options a échoué (service de cartes injoignable?). Réessaie dans un moment.';
+    note.hidden=false;
+  }
+  sel.disabled=false;$c('lienOption').disabled=false;
+}
+function rafraichirOptionsLien(){
+  if(!lienOptions.length)return;
+  const sel=$c('lienOption'),choisi=sel.value;
+  sel.innerHTML=lienOptions.map((o,i)=>
+    '<option value="'+i+'">'+escC(libelleOptionLien(o,{personnes:etat.personnes,autos:etat.autos,electriques:etat.electriques}))+'</option>').join('');
+  sel.value=choisi;
+  const o=lienOptions[+choisi];
+  if(o)poserPoste('essence',postesDepuisOption(o,{personnes:etat.personnes,autos:etat.autos,electriques:etat.electriques}).essence);
+}
+$c('lienTrajet').addEventListener('change',choisirTrajetLien);
+$c('lienOption').addEventListener('change',e=>appliquerOptionLien(+e.target.value));
+$c('lienNouveau').onclick=()=>allerA('itineraire');
+rendreLienTrajets();
+recalculer();rendreEstimations();calculateurPret=true;
+})();
 </script>
 <script>
 function toggleTheme(pIsPipboy){
