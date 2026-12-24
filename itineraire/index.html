@@ -430,15 +430,24 @@ function rideSteps(edges){
   }
   return steps;
 }
-// Barrière d'eau pour la marche : le fleuve ne se traverse pas à pied entre
-// les îles du parc Jean-Drapeau (Sainte-Hélène et Notre-Dame) et les rives de
-// Montréal ou de Longueuil, malgré la proximité à vol d'oiseau (ex. La Ronde
-// semblait à 1,6 km à pied de Papineau). Une destination dans les îles n'a
-// donc qu'une station de descente / plus proche possible, Jean-Drapeau, et
-// Jean-Drapeau est exclue pour une destination hors des îles. Polygones
-// approximatifs des deux îles (sommets [lat,lon], généreux côté eau mais
-// arrêtés avant les rives opposées : Vieux-Port, Papineau et Longueuil
-// restent hors îles).
+// Barrière d'eau généralisée pour la marche : une station de descente (et la
+// station « la plus proche » du verdict) doit être sur la même masse terrestre
+// que la destination. Sans ça, la marche finale traversait le fleuve ou une
+// rivière à vol d'oiseau : Saint-Lambert descendait à Île-des-Sœurs (4,7 km
+// par-dessus le fleuve, Longueuil seulement 4e), Boucherville avait
+// Honoré-Beaugrand comme plus proche (6,8 km, autre côté) avec un verdict
+// « loin » au lieu de hors réseau, et l'île Bizard descendait à
+// Sainte-Dorothée (5,4 km par-dessus la rivière des Prairies, sans pont
+// piétonnier). Les îles Sainte-Hélène/Notre-Dame n'étaient qu'un cas
+// particulier (La Ronde semblait à 1,6 km à pied de Papineau).
+// Masses par polygones approximatifs (sommets [lat,lon], généreux côté eau
+// mais arrêtés avant la rive opposée). Ordre de test important : petites
+// îles d'abord, puis Laval et Montréal, puis les deux rives du continent,
+// dont les polygones larges peuvent déborder sous les îles déjà classées.
+// Une masse sans station (île Bizard, île Perrot) ou un point hors de toute
+// masse donne « hors réseau », sans station de marche inventée. L'île Bigras
+// (station REM du même nom, entre Pierrefonds et Sainte-Dorothée) est sa
+// propre masse : sa station ne dessert à pied ni Laval ni Montréal.
 const ILES_JEAN_DRAPEAU=[
   // île Sainte-Hélène (La Ronde au nord, Biosphère et station au sud)
   [[45.5285,-73.5385],[45.5280,-73.5320],[45.5200,-73.5275],[45.5130,-73.5275],
@@ -448,6 +457,58 @@ const ILES_JEAN_DRAPEAU=[
    [45.4915,-73.5260],[45.4920,-73.5350],[45.4980,-73.5390],[45.5050,-73.5370],
    [45.5100,-73.5350]]
 ];
+const MASSES=[
+  {id:'jean-drapeau',nom:'îles Sainte-Hélène et Notre-Dame',polys:ILES_JEAN_DRAPEAU},
+  {id:'ile-des-soeurs',nom:'île des Sœurs',polys:[[
+    [45.476,-73.535],[45.472,-73.528],[45.462,-73.530],[45.453,-73.538],
+    [45.453,-73.550],[45.462,-73.556],[45.472,-73.550]]]},
+  {id:'ile-bizard',nom:'île Bizard',polys:[[
+    [45.512,-73.855],[45.505,-73.820],[45.495,-73.812],[45.480,-73.830],
+    [45.472,-73.860],[45.480,-73.895],[45.495,-73.908],[45.508,-73.895]]]},
+  {id:'ile-bigras',nom:'île Bigras',polys:[[
+    [45.523,-73.845],[45.521,-73.865],[45.516,-73.866],[45.515,-73.845]]]},
+  {id:'ile-perrot',nom:'île Perrot',polys:[[
+    [45.408,-73.952],[45.395,-73.938],[45.370,-73.935],[45.345,-73.920],
+    [45.335,-73.945],[45.355,-73.975],[45.380,-73.992],[45.400,-73.985]]]},
+  // Laval (île Jésus) : rive sud sur la rivière des Prairies (Cartier et
+  // Sainte-Dorothée sont collées à la rive), rive nord sur les Mille Îles.
+  {id:'laval',nom:'Laval (île Jésus)',polys:[[
+    [45.522,-73.898],[45.532,-73.875],[45.595,-73.815],[45.625,-73.730],[45.645,-73.615],
+    [45.685,-73.535],[45.690,-73.490],[45.655,-73.545],[45.600,-73.615],
+    [45.565,-73.645],[45.556,-73.680],[45.558,-73.700],[45.538,-73.740],
+    [45.518,-73.850]]]},
+  // Île de Montréal : rive nord (Prairies / lac des Deux Montagnes, cap
+  // Saint-Jacques inclus) d'ouest en est, puis rive sud (fleuve) en retour.
+  {id:'montreal',nom:'île de Montréal',polys:[[
+    [45.412,-73.955],[45.430,-73.925],[45.455,-73.900],[45.480,-73.935],[45.490,-73.915],
+    [45.500,-73.870],[45.505,-73.840],[45.515,-73.800],[45.520,-73.765],
+    [45.535,-73.725],[45.555,-73.675],[45.570,-73.640],[45.595,-73.615],
+    [45.640,-73.565],[45.675,-73.510],[45.705,-73.470],[45.640,-73.500],
+    [45.600,-73.520],[45.560,-73.530],[45.515,-73.545],[45.495,-73.555],
+    [45.460,-73.560],[45.440,-73.590],[45.438,-73.665],[45.448,-73.745],
+    [45.450,-73.815],[45.428,-73.860],[45.412,-73.910],[45.400,-73.945]]]},
+  // Rive-Sud du continent : bord nord le long de la rive sud du fleuve, de
+  // Cornwall à Gaspé, puis grand rectangle vers le sud (Saint-Jean, Chambly
+  // et tout le sud du Québec y sont). Vaudreuil et l'île Perrot restent au
+  // nord de ce bord, donc hors Rive-Sud.
+  {id:'rive-sud',nom:'Rive-Sud',polys:[[
+    [45.040,-74.720],[45.275,-74.130],[45.330,-73.880],[45.395,-73.740],
+    [45.425,-73.675],[45.435,-73.500],[45.455,-73.525],[45.505,-73.530],
+    [45.540,-73.530],[45.605,-73.460],[45.685,-73.445],[45.780,-73.375],
+    [45.855,-73.250],[46.055,-73.120],[46.235,-72.615],[46.355,-72.425],
+    [46.815,-71.175],[46.990,-70.545],[47.845,-69.535],[48.460,-68.525],
+    [48.860,-67.525],[48.840,-64.480],[43.500,-64.500],[43.500,-77.500]]]},
+  // Rive-Nord du continent : bord sud le long du lac des Deux Montagnes
+  // (Vaudreuil-Dorion et Deux-Montagnes inclus), des Mille Îles puis de la
+  // rive nord du fleuve jusqu'à Sept-Îles, puis grand rectangle vers le nord.
+  {id:'rive-nord',nom:'Rive-Nord',polys:[[
+    [45.465,-74.320],[45.450,-74.150],[45.380,-74.050],[45.390,-73.990],
+    [45.505,-73.965],[45.525,-73.915],[45.530,-73.880],[45.555,-73.870],
+    [45.595,-73.840],[45.620,-73.790],[45.675,-73.650],[45.700,-73.550],
+    [45.720,-73.475],[45.755,-73.415],[46.050,-73.170],[46.320,-72.520],
+    [46.780,-71.190],[47.440,-70.510],[48.350,-69.000],[50.200,-66.380],
+    [52.000,-64.500],[52.000,-77.500],[44.000,-77.500]]]}
+];
 function dansPolygone(pt,poly){ // lancer de rayon, x=lon, y=lat
   let dedans=false;
   for(let i=0,j=poly.length-1;i<poly.length;j=i++){
@@ -456,17 +517,32 @@ function dansPolygone(pt,poly){ // lancer de rayon, x=lon, y=lat
   }
   return dedans;
 }
-const dansIlesJeanDrapeau=pt=>ILES_JEAN_DRAPEAU.some(poly=>dansPolygone(pt,poly));
-function stationBarriere(id,pt){
-  if(dansIlesJeanDrapeau(pt))return id!=='jean-drapeau';
-  if(id==='jean-drapeau')return true;
-  // Reste l'ancienne barrière Longueuil <-> rive de Montréal près des îles :
-  // Longueuil n'est pas à distance de marche d'une destination côté Montréal
-  // (et Jean-Drapeau, ci-dessus, pas d'une destination côté Longueuil).
-  if(id==='longueuil-universite-de-sherbrooke')return pt.lon<-73.528&&hav(pt,stPt('jean-drapeau'))<3;
-  return false;
+function masseTerre(pt){
+  for(const m of MASSES)if(m.polys.some(poly=>dansPolygone(pt,poly)))return m.id;
+  return null;
 }
-function nearestStation(pt){let best=null,bd=1e9;for(const id in ST){if(stationBarriere(id,pt))continue;const d=hav(pt,stPt(id));if(d<bd){bd=d;best=id}}return{id:best,km:bd,walkKm:bd*1.25,walkMin:bd*1.25/5*60}}
+const NOM_MASSE=Object.fromEntries(MASSES.map(m=>[m.id,m.nom]));
+const MASSE_STATION={};
+for(const id in ST)MASSE_STATION[id]=masseTerre(stPt(id));
+// Vrai si la station ne peut pas servir ce point à pied : autre masse
+// terrestre (eau entre les deux), ou point hors de toute masse connue.
+function stationBarriere(id,pt){
+  const m=masseTerre(pt);
+  return !m||MASSE_STATION[id]!==m;
+}
+// Station la plus proche sur la même masse que le point; id null si la masse
+// n'a aucune station (île Bizard, île Perrot...). autreId/autreKm : plus
+// proche toutes masses, seulement pour nommer la station d'en face dans le
+// verdict hors réseau, jamais pour une marche.
+function nearestStation(pt){
+  const masse=masseTerre(pt);let best=null,bd=1e9,autre=null,ad=1e9;
+  for(const id in ST){const d=hav(pt,stPt(id));
+    if(d<ad){ad=d;autre=id}
+    if(MASSE_STATION[id]!==masse)continue;
+    if(d<bd){bd=d;best=id}}
+  if(!best)return{id:null,km:Infinity,walkKm:Infinity,walkMin:Infinity,masse,autreId:autre,autreKm:ad};
+  return{id:best,km:bd,walkKm:bd*1.25,walkMin:bd*1.25/5*60,masse,autreId:autre,autreKm:ad};
+}
 function busFinal(alightId,dest,walkMinutes){
   const a=stPt(alightId);let best=null;
   for(const[route,rname,head,ids,dur] of BUS.routes){
@@ -536,7 +612,7 @@ function gmaps(from,to,mode){return 'https://www.google.com/maps/dir/?api=1&orig
 async function computePlan(origin,dest,opts){
   opts=Object.assign({personnes:1,autos:1,electriques:0},opts||{});
   const nearDest=nearestStation(dest),nearOrig=nearestStation(origin);
-  const verdict=nearDest.walkKm>10?{kind:'hors',station:ST[nearDest.id][0],km:nearDest.km}
+  const verdict=!nearDest.id||nearDest.walkKm>10?{kind:'hors',station:ST[nearDest.id||nearDest.autreId][0],km:nearDest.id?nearDest.km:nearDest.autreKm,sansStation:!nearDest.id,masseNom:nearDest.masse?NOM_MASSE[nearDest.masse]:null}
     :{kind:nearDest.walkKm<=0.6?'station':nearDest.walkKm<=2?'proche':'loin',station:ST[nearDest.id][0],km:nearDest.km,walkKm:nearDest.walkKm,walkMin:nearDest.walkMin};
   // candidats stationnements : 8 plus proches à vol d'oiseau + destination (auto)
   const cand=PARKINGS.map(p=>({p,d:hav(origin,stPt(p[0]))})).sort((a,b)=>a.d-b.d).slice(0,8);
@@ -859,7 +935,8 @@ function pontInfo(plan){
 function render(plan){
   lastPlan=plan;const{ranked,carAdv,after}=rankOptions(plan,tri);
   const v=plan.verdict;let h='<section class="carte verdict">';
-  if(v.kind==='hors')h+='<b>Non — c\'est hors du réseau métro/REM.</b> La station la plus proche ('+esc(v.station)+') est à '+fmtKm(v.km)+' de ta destination. Compare le train, l\'autobus et l\'auto ci-dessous.';
+  if(v.kind==='hors'&&v.sansStation)h+='<b>Non — c\'est hors du réseau métro/REM.</b> Aucune station ne se trouve sur la même masse terrestre que ta destination'+(v.masseNom?' ('+esc(v.masseNom)+')':'')+'; la station la plus proche ('+esc(v.station)+') est à '+fmtKm(v.km)+', de l\'autre côté de l\'eau — pas à distance de marche. Compare le train, l\'autobus et l\'auto ci-dessous.';
+  else if(v.kind==='hors')h+='<b>Non — c\'est hors du réseau métro/REM.</b> La station la plus proche ('+esc(v.station)+') est à '+fmtKm(v.km)+' de ta destination. Compare le train, l\'autobus et l\'auto ci-dessous.';
   else if(v.kind==='station')h+='<b>Oui — accessible en métro/REM.</b> Station '+esc(v.station)+' à '+fmtMin(v.walkMin)+' à pied de ta destination.';
   else if(v.kind==='proche')h+='<b>Oui, à proximité.</b> Station '+esc(v.station)+' à '+fmtKm(v.walkKm)+' ('+fmtMin(v.walkMin)+' à pied) de ta destination.';
   else h+='<b>Pas directement.</b> La station la plus proche ('+esc(v.station)+') est à '+fmtKm(v.walkKm)+' à pied de ta destination; l\'autobus du dernier bout est inclus quand il bat la marche.';
@@ -933,7 +1010,7 @@ if(typeof document!=='undefined'&&$('go')){
     }).catch(()=>{});
   }
 }
-globalThis.ITIN={computePlan,rankOptions,nearestStation,trierParDistance,pointRef,DATA,pontInfo,compteurs};
+globalThis.ITIN={computePlan,rankOptions,nearestStation,masseTerre,stationBarriere,trierParDistance,pointRef,DATA,pontInfo,compteurs};
 </script>
 <script>
 "use strict";
