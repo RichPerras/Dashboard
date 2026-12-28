@@ -1,0 +1,317 @@
+<!DOCTYPE html>
+<html lang="fr-CA">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#121212">
+<title>Carte du quiz musical</title>
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    background: #121212; color: #f2f2f2;
+    min-height: 100dvh;
+    display: flex; flex-direction: column; align-items: center;
+    padding: calc(8px + env(safe-area-inset-top)) 10px calc(10px + env(safe-area-inset-bottom));
+    overscroll-behavior: none;
+  }
+  header {
+    width: 100%; max-width: 560px;
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  }
+  h1 { font-size: 19px; margin: 2px 0; font-weight: 700; }
+  .langue {
+    display: flex; border: 1px solid #444; border-radius: 999px; overflow: hidden; flex: none;
+  }
+  .langue button {
+    background: #1e1e1e; color: #bbb; border: 0; padding: 7px 13px;
+    font-size: 13px; font-weight: 700; cursor: pointer; min-height: 36px;
+  }
+  .langue button.actif { background: #4da6ff; color: #fff; }
+  .consigne { font-size: 13px; color: #bbb; margin: 4px 0 8px; text-align: center; }
+  .carte {
+    --taille: min(94vw, 560px, calc(100dvh - 330px));
+    width: var(--taille); height: var(--taille);
+    min-width: 260px; min-height: 260px;
+    display: grid; grid-template-columns: repeat(5, 1fr); grid-template-rows: repeat(5, 1fr);
+    gap: 5px; padding: 7px;
+    background: #1e1e1e; border: 1px solid #333; border-radius: 14px;
+  }
+  .case {
+    border: 0; border-radius: 9px; cursor: pointer; position: relative;
+    display: flex; align-items: center; justify-content: center;
+    padding: 0; margin: 0; min-width: 44px; min-height: 44px;
+    touch-action: manipulation; user-select: none; -webkit-user-select: none;
+  }
+  .case:active { filter: brightness(1.15); }
+  .case.mauve  { background: #8e44ad; }
+  .case.bleu   { background: #2471c9; }
+  .case.orange { background: #e67e22; }
+  .case.vert   { background: #27ae60; }
+  .case.jaune  { background: #f1c40f; }
+  .case.centre { background: #ffffff; cursor: default; }
+  .etoile { color: #f5b301; font-size: clamp(34px, 11vw, 58px); line-height: 1;
+            text-shadow: 0 1px 2px rgba(0,0,0,.35); }
+  .x {
+    display: none; width: 72%; height: 72%; pointer-events: none;
+  }
+  .case.marquee .x { display: block; }
+  .x line { stroke-linecap: round; }
+  .x .contour { stroke: #111; stroke-width: 17; }
+  .x .trait   { stroke: #fff; stroke-width: 9; }
+  .actions { margin-top: 10px; display: flex; gap: 8px; align-items: center; }
+  #nouvelle {
+    background: #333; color: #fff; border: 1px solid #555; border-radius: 999px;
+    padding: 11px 20px; font-size: 15px; font-weight: 700; cursor: pointer; min-height: 44px;
+  }
+  #nouvelle:active { background: #444; }
+  .compteur { font-size: 13px; color: #bbb; min-width: 64px; }
+  .legende {
+    width: 100%; max-width: 560px; margin-top: 10px;
+    background: #1e1e1e; border: 1px solid #333; border-radius: 12px;
+    padding: 8px 11px; font-size: 12px; line-height: 1.45;
+  }
+  .legende h2 { font-size: 12px; margin: 0 0 5px; color: #4da6ff; text-transform: uppercase; letter-spacing: .04em; }
+  .legende .rangee { display: flex; gap: 7px; align-items: baseline; padding: 1.5px 0; }
+  .pastille { width: 13px; height: 13px; border-radius: 4px; flex: none; position: relative; top: 2px; }
+  .pastille.mauve  { background: #8e44ad; }
+  .pastille.bleu   { background: #2471c9; }
+  .pastille.orange { background: #e67e22; }
+  .pastille.vert   { background: #27ae60; }
+  .pastille.jaune  { background: #f1c40f; }
+  .legende b { color: #fff; }
+  .legende .sep { color: #777; }
+  @media (max-height: 640px) {
+    h1 { font-size: 16px; }
+    .consigne { display: none; }
+    .legende { font-size: 11px; }
+    .carte { --taille: min(94vw, calc(100dvh - 290px)); }
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1 id="titre">🎵 Carte du quiz musical</h1>
+  <div class="langue" role="group" aria-label="Langue / Language">
+    <button id="btn-fr" type="button">FR</button>
+    <button id="btn-en" type="button">EN</button>
+  </div>
+</header>
+<p class="consigne" id="consigne">Touche une case pour mettre un X, retouche pour l'enlever.</p>
+
+<main class="carte" id="carte" aria-label="Carte 5 par 5"></main>
+
+<div class="actions">
+  <button id="nouvelle" type="button">Nouvelle carte</button>
+  <span class="compteur" id="compteur"></span>
+</div>
+
+<section class="legende" id="legende"></section>
+
+<script>
+"use strict";
+/* Logique pure (testable) */
+var COULEURS = ["mauve", "bleu", "orange", "vert", "jaune"];
+var CENTRE = 12;
+
+function melanger(tab, alea) {
+  alea = alea || Math.random;
+  for (var i = tab.length - 1; i > 0; i--) {
+    var j = Math.floor(alea() * (i + 1));
+    var t = tab[i]; tab[i] = tab[j]; tab[j] = t;
+  }
+  return tab;
+}
+/* 24 cases : 5 couleurs équilibrées (5,5,5,5,4), la couleur à 4 tirée au hasard.
+   On rejette les mélanges où deux cases voisines (haut/bas/gauche/droite) ont
+   la même couleur, pour un motif propre façon carton de bingo. */
+function adjacences(cases) {
+  var n = 0;
+  for (var i = 0; i < 25; i++) {
+    if (i === CENTRE) continue;
+    var r = Math.floor(i / 5), c = i % 5;
+    if (c < 4 && i + 1 !== CENTRE && cases[i] === cases[i + 1]) n++;
+    if (r < 4 && i + 5 !== CENTRE && cases[i] === cases[i + 5]) n++;
+  }
+  return n;
+}
+function genererCarte(alea) {
+  alea = alea || Math.random;
+  var meilleur = null, meilleurScore = Infinity;
+  for (var essai = 0; essai < 200; essai++) {
+    var restant = {};
+    var aQuatre = Math.floor(alea() * COULEURS.length);
+    COULEURS.forEach(function (coul, idx) { restant[coul] = idx === aQuatre ? 4 : 5; });
+    var cases = new Array(25).fill(null);
+    cases[CENTRE] = "centre";
+    var bloque = false;
+    for (var i = 0; i < 25 && !bloque; i++) {
+      if (i === CENTRE) continue;
+      var r = Math.floor(i / 5), c = i % 5;
+      var interdites = {};
+      if (c > 0) interdites[cases[i - 1]] = true;
+      if (r > 0) interdites[cases[i - 5]] = true;
+      var candidats = COULEURS.filter(function (coul) {
+        return restant[coul] > 0 && !interdites[coul];
+      });
+      if (!candidats.length) { bloque = true; break; }
+      /* tirage pondéré par le nombre restant, pour garder l'équilibre */
+      var total = candidats.reduce(function (s, coul) { return s + restant[coul]; }, 0);
+      var tirage = alea() * total, choisi = candidats[candidats.length - 1];
+      for (var k = 0; k < candidats.length; k++) {
+        tirage -= restant[candidats[k]];
+        if (tirage < 0) { choisi = candidats[k]; break; }
+      }
+      cases[i] = choisi;
+      restant[choisi]--;
+    }
+    if (bloque) continue;
+    var score = adjacences(cases);
+    if (score < meilleurScore) { meilleur = cases; meilleurScore = score; }
+    if (score === 0) break;
+  }
+  return meilleur;
+}
+function basculerX(marques, i) {
+  if (i === CENTRE) return marques;
+  var copie = marques.slice();
+  copie[i] = !copie[i];
+  return copie;
+}
+
+/* Textes */
+var TEXTES = {
+  fr: {
+    titre: "🎵 Carte du quiz musical",
+    consigne: "Touche une case pour mettre un X, retouche pour l'enlever.",
+    nouvelle: "Nouvelle carte",
+    compteur: function (n) { return n + (n > 1 ? " X placés" : " X placé"); },
+    confirmer: "Générer une nouvelle carte? Les X placés seront effacés.",
+    legendeTitre: "Les couleurs",
+    faceA: "Face A", faceB: "Face B",
+    centre: "Case libre",
+    categories: {
+      mauve:  ["Décennie", "Décennie"],
+      bleu:   ["À 2 ans près", "Année exacte"],
+      orange: ["À 4 ans près", "À 3 ans près"],
+      vert:   ["Avant 2000 ?", "Titre de la chanson"],
+      jaune:  ["Groupe ou artiste solo", "Nom du groupe ou de l'artiste"]
+    },
+    noms: { mauve: "Mauve", bleu: "Bleu", orange: "Orange", vert: "Vert", jaune: "Jaune" }
+  },
+  en: {
+    titre: "🎵 Music Quiz Card",
+    consigne: "Tap a square to mark an X, tap again to remove it.",
+    nouvelle: "New card",
+    compteur: function (n) { return n + (n > 1 ? " X's marked" : " X marked"); },
+    confirmer: "Generate a new card? Your X's will be erased.",
+    legendeTitre: "The colours",
+    faceA: "A-Side", faceB: "B-Side",
+    centre: "Free space",
+    categories: {
+      mauve:  ["Decade", "Decade"],
+      bleu:   ["2 years up or down", "Exact year"],
+      orange: ["4 years up or down", "3 years up or down"],
+      vert:   ["Before 2000?", "Song title"],
+      jaune:  ["Group or solo artist", "Name of the group or singer"]
+    },
+    noms: { mauve: "Purple", bleu: "Blue", orange: "Orange", vert: "Green", jaune: "Yellow" }
+  }
+};
+
+/* État + persistance */
+var CLE = "cartes-quiz-musical-v1";
+var etat = null;
+function charger() {
+  try {
+    var brut = localStorage.getItem(CLE);
+    if (brut) {
+      var e = JSON.parse(brut);
+      if (e && Array.isArray(e.cases) && e.cases.length === 25 &&
+          e.cases[CENTRE] === "centre" && Array.isArray(e.marques) &&
+          e.marques.length === 25) {
+        e.langue = e.langue === "en" ? "en" : "fr";
+        return e;
+      }
+    }
+  } catch (err) { /* stockage indisponible : on repart à neuf */ }
+  return { cases: genererCarte(), marques: new Array(25).fill(false), langue: "fr" };
+}
+function sauver() {
+  try { localStorage.setItem(CLE, JSON.stringify(etat)); } catch (err) {}
+}
+
+/* Affichage */
+var elCarte = document.getElementById("carte");
+function svgX() {
+  return '<svg class="x" viewBox="0 0 100 100" aria-hidden="true">' +
+    '<line class="contour" x1="14" y1="14" x2="86" y2="86"/>' +
+    '<line class="contour" x1="86" y1="14" x2="14" y2="86"/>' +
+    '<line class="trait" x1="14" y1="14" x2="86" y2="86"/>' +
+    '<line class="trait" x1="86" y1="14" x2="14" y2="86"/></svg>';
+}
+function afficher() {
+  var t = TEXTES[etat.langue];
+  document.documentElement.lang = etat.langue === "en" ? "en" : "fr-CA";
+  document.title = t.titre.replace("🎵 ", "");
+  document.getElementById("titre").textContent = t.titre;
+  document.getElementById("consigne").textContent = t.consigne;
+  document.getElementById("nouvelle").textContent = t.nouvelle;
+  document.getElementById("btn-fr").className = etat.langue === "fr" ? "actif" : "";
+  document.getElementById("btn-en").className = etat.langue === "en" ? "actif" : "";
+
+  elCarte.innerHTML = "";
+  etat.cases.forEach(function (coul, i) {
+    var b = document.createElement("button");
+    b.type = "button";
+    if (i === CENTRE) {
+      b.className = "case centre";
+      b.innerHTML = '<span class="etoile" aria-hidden="true">★</span>';
+      b.setAttribute("aria-label", t.centre);
+    } else {
+      b.className = "case " + coul + (etat.marques[i] ? " marquee" : "");
+      b.innerHTML = svgX();
+      b.setAttribute("aria-label", t.noms[coul]);
+      b.setAttribute("aria-pressed", etat.marques[i] ? "true" : "false");
+      b.addEventListener("click", function () {
+        etat.marques = basculerX(etat.marques, i);
+        sauver(); afficher();
+      });
+    }
+    elCarte.appendChild(b);
+  });
+
+  var n = etat.marques.filter(Boolean).length;
+  document.getElementById("compteur").textContent = t.compteur(n);
+
+  var html = "<h2>" + t.legendeTitre + "</h2>";
+  COULEURS.forEach(function (coul) {
+    var cat = t.categories[coul];
+    html += '<div class="rangee"><span class="pastille ' + coul + '"></span>' +
+      "<span><b>" + t.noms[coul] + "</b> · " + t.faceA + " : " + cat[0] +
+      ' <span class="sep">|</span> ' + t.faceB + " : " + cat[1] + "</span></div>";
+  });
+  document.getElementById("legende").innerHTML = html;
+}
+
+document.getElementById("nouvelle").addEventListener("click", function () {
+  var n = etat.marques.filter(Boolean).length;
+  if (n > 0 && !window.confirm(TEXTES[etat.langue].confirmer)) return;
+  etat.cases = genererCarte();
+  etat.marques = new Array(25).fill(false);
+  sauver(); afficher();
+});
+document.getElementById("btn-fr").addEventListener("click", function () {
+  etat.langue = "fr"; sauver(); afficher();
+});
+document.getElementById("btn-en").addEventListener("click", function () {
+  etat.langue = "en"; sauver(); afficher();
+});
+
+etat = charger();
+sauver();
+afficher();
+</script>
+</body>
+</html>
