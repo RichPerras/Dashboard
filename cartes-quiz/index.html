@@ -47,7 +47,7 @@
   .case:active { filter: brightness(1.15); }
   .case.mauve  { background: #8e44ad; }
   .case.bleu   { background: #2471c9; }
-  .case.orange { background: #e67e22; }
+  .case.rose { background: #e84393; }
   .case.vert   { background: #27ae60; }
   .case.jaune  { background: #f1c40f; }
   .case.centre { background: #ffffff; cursor: default; }
@@ -77,7 +77,7 @@
   .pastille { width: 13px; height: 13px; border-radius: 4px; flex: none; position: relative; top: 2px; }
   .pastille.mauve  { background: #8e44ad; }
   .pastille.bleu   { background: #2471c9; }
-  .pastille.orange { background: #e67e22; }
+  .pastille.rose { background: #e84393; }
   .pastille.vert   { background: #27ae60; }
   .pastille.jaune  { background: #f1c40f; }
   .legende b { color: #fff; }
@@ -112,7 +112,7 @@
 <script>
 "use strict";
 /* Logique pure (testable) */
-var COULEURS = ["mauve", "bleu", "orange", "vert", "jaune"];
+var COULEURS = ["mauve", "bleu", "rose", "vert", "jaune"];
 var CENTRE = 12;
 
 function melanger(tab, alea) {
@@ -194,11 +194,11 @@ var TEXTES = {
     categories: {
       mauve:  ["Décennie", "Décennie"],
       bleu:   ["À 2 ans près", "Année exacte"],
-      orange: ["À 4 ans près", "À 3 ans près"],
+      rose: ["À 4 ans près", "À 3 ans près"],
       vert:   ["Avant 2000 ?", "Titre de la chanson"],
       jaune:  ["Groupe ou artiste solo", "Nom du groupe ou de l'artiste"]
     },
-    noms: { mauve: "Mauve", bleu: "Bleu", orange: "Orange", vert: "Vert", jaune: "Jaune" }
+    noms: { mauve: "Mauve", bleu: "Bleu", rose: "Rose", vert: "Vert", jaune: "Jaune" }
   },
   en: {
     titre: "🎵 Music Quiz Card",
@@ -212,11 +212,11 @@ var TEXTES = {
     categories: {
       mauve:  ["Decade", "Decade"],
       bleu:   ["2 years up or down", "Exact year"],
-      orange: ["4 years up or down", "3 years up or down"],
+      rose: ["4 years up or down", "3 years up or down"],
       vert:   ["Before 2000?", "Song title"],
       jaune:  ["Group or solo artist", "Name of the group or singer"]
     },
-    noms: { mauve: "Purple", bleu: "Blue", orange: "Orange", vert: "Green", jaune: "Yellow" }
+    noms: { mauve: "Purple", bleu: "Blue", rose: "Pink", vert: "Green", jaune: "Yellow" }
   }
 };
 
@@ -231,6 +231,12 @@ function charger() {
       if (e && Array.isArray(e.cases) && e.cases.length === 25 &&
           e.cases[CENTRE] === "centre" && Array.isArray(e.marques) &&
           e.marques.length === 25) {
+        /* migration : l'ancienne couleur a été renommée en rose */
+        e.cases = e.cases.map(function (c) { return c === "orange" ? "rose" : c; });
+        var valides = e.cases.every(function (c, i) {
+          return i === CENTRE || COULEURS.indexOf(c) !== -1;
+        });
+        if (!valides) throw new Error("carte sauvegardée invalide");
         e.langue = e.langue === "en" ? "en" : "fr";
         return e;
       }
